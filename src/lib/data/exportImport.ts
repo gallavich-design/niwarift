@@ -4,7 +4,7 @@
 //
 // Catalogue ids differ between databases, so references are carried by stable keys: a printing by
 // CardVariant.variantKey, a card by Card.key, a set by Set.code. Your own rows keep their ids.
-// Not exported: alerts (notifications are regenerated), demo data, sync logs.
+// Events and venues you entered are included. Not exported: alerts (notifications are regenerated), demo data, sync logs.
 
 import type { PrismaClient } from "@prisma/client";
 
@@ -35,6 +35,8 @@ const USER_TABLES = [
   "deck",
   "deckCard",
   "deckVersion",
+  "venue",
+  "event",
   "matchResult",
   "metaDeck",
   "metaDeckCard",
@@ -63,6 +65,7 @@ export async function exportAll(db: PrismaClient, userId: string): Promise<Expor
     db.tradeListItem.findMany(u),
     db.settings.findUnique({ where: { userId } }),
   ]);
+  const [venue, event] = await Promise.all([db.venue.findMany(u), db.event.findMany(u)]);
   const [saleAllocation, deckCard, deckVersion, metaDeckCard] = await Promise.all([
     db.saleAllocation.findMany({ where: { saleId: { in: sale.map((s) => s.id) } } }),
     db.deckCard.findMany({ where: { deckId: { in: deck.map((d) => d.id) } } }),
@@ -118,6 +121,8 @@ export async function exportAll(db: PrismaClient, userId: string): Promise<Expor
       deck,
       deckCard: deckCard.map((r) => refV(refC(r), "preferredVariantId")),
       deckVersion,
+      venue,
+      event,
       matchResult,
       metaDeck,
       metaDeckCard: metaDeckCard.map((r) => refC(r)),
@@ -142,6 +147,8 @@ export async function userHasData(db: PrismaClient, userId: string) {
     db.storageLocation.count({ where: { userId } }),
     db.watchItem.count({ where: { userId } }),
     db.tradeListItem.count({ where: { userId } }),
+    db.event.count({ where: { userId } }),
+    db.venue.count({ where: { userId } }),
   ]);
   return counts.some((c) => c > 0);
 }

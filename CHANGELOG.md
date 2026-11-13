@@ -1,5 +1,16 @@
 # Changelog
 
+## 2026-11-13 — Events (Bangkok first)
+
+Schema: new tables **Venue** and **Event** (migration `events_venues`). Additive only — no existing table changes, no data moves. Included in data export/import.
+
+- New **Events** screen (sidebar, and More on phones): the Riftbound events you're keeping an eye on, split into **This week**, **Later** and **Past**, with Bangkok events shown first (a city switch appears once you add a venue outside Bangkok).
+- **Add event**: name, official link, kind (suggests Nexus Night, Pre-Rift, Learn to Play, Open Play — free text), format, date and Bangkok start/end time, venue (pick a saved one or add a new one with area and map link), entry fee in THB, and whether you're going (Interested / Registered / Went / Skipped).
+- Each event shows when it is ("Today", "In 2 days"), where, the fee, its **Event page** link, an **Add to calendar** file (.ics), and a status you can change in place.
+- After an event: record your place, field size, wins–losses–draws and the deck you played (linked to the deck). The side panel sums up the year: events you went to, entry fees, best finish.
+- Venues have their own page (area, address, map link, website, notes); deleting a venue keeps its events.
+- Why events are entered by hand: Riot's terms forbid apps from reading the official event listings automatically (bots/scraping) and there's no public event API, so each event keeps its official link instead and **Find events** opens playriftbound.com.
+
 ## 2026-10-28 — Record the cards you already own (not purchases)
 
 No schema changes.

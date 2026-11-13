@@ -1,6 +1,7 @@
 import {
   BookOpen,
   Bell,
+  CalendarDays,
   Boxes,
   Eye,
   FileText,
@@ -28,6 +29,7 @@ export const NAV: NavItem[] = [
   { label: "Collection", href: "/collection", icon: Library, readyIn: 2 },
   { label: "Decks", href: "/decks", icon: Layers, readyIn: 3 },
   { label: "Meta", href: "/meta", icon: Swords, readyIn: 4 },
+  { label: "Events", href: "/events", icon: CalendarDays, readyIn: 5 },
   { label: "Watchlist", href: "/watchlist", icon: Eye, readyIn: 4 },
   { label: "News & Alerts", href: "/news", icon: Bell, readyIn: 4 },
   { label: "Sealed", href: "/sealed", icon: Boxes, readyIn: 5 },
