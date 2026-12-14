@@ -16,7 +16,6 @@ import { Button } from "@/components/ui/Button";
 import { DomainStripe } from "@/components/cards/DomainStripe";
 import { cn } from "@/lib/ui";
 import { saveDeck } from "../actions";
-import { MarkOwned } from "./MarkOwned";
 import { DeckStatsPanel } from "./DeckStats";
 import { chosenPrinting, DeckGallery } from "@/components/decks/DeckGallery";
 
@@ -26,7 +25,6 @@ interface Props {
   initialLines: DeckLine[];
   cards: EditorCard[];
   pricing: CardPricing[];
-  owned: [string, number][];
   bannedNames: string[];
   today: string;
   currency: string;
@@ -43,6 +41,8 @@ const TARGET: Partial<Record<Section, string>> = {
 };
 
 const key = (l: Pick<DeckLine, "section" | "cardId">) => `${l.section}|${l.cardId}`;
+// No collection: every copy counts as one to buy, so "value" is the whole deck at market.
+const NONE_OWNED = new Map<string, number>();
 
 export function DeckEditor(p: Props) {
   const router = useRouter();
@@ -51,7 +51,6 @@ export function DeckEditor(p: Props) {
   const [baseline, setBaseline] = useState({ name: p.initialName, lines: p.initialLines });
   const [cards, setCards] = useState(() => new Map(p.cards.map((c) => [c.cardId, c])));
   const [pricing, setPricing] = useState(() => new Map(p.pricing.map((c) => [c.cardId, c])));
-  const [owned, setOwned] = useState(() => new Map(p.owned));
   const [open, setOpen] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [pending, start] = useTransition();
@@ -75,28 +74,19 @@ export function DeckEditor(p: Props) {
 
   // Server data changed (e.g. an import line was resolved) and nothing local is unsaved → adopt it.
   const serverKey = JSON.stringify(p.initialLines) + p.initialName;
-  // Copies owned can change without the deck changing (e.g. "I own all of these"): take them as they come.
-  const ownedKey = JSON.stringify(p.owned);
-  const lastOwnedKey = useRef(ownedKey);
-  useEffect(() => {
-    if (lastOwnedKey.current === ownedKey) return;
-    lastOwnedKey.current = ownedKey;
-    setOwned(new Map(p.owned));
-  }, [ownedKey, p.owned]);
   const lastServerKey = useRef(serverKey);
   useEffect(() => {
     if (lastServerKey.current === serverKey) return;
     lastServerKey.current = serverKey;
     setCards(new Map(p.cards.map((c) => [c.cardId, c])));
     setPricing(new Map(p.pricing.map((c) => [c.cardId, c])));
-    setOwned(new Map(p.owned));
     setLines(p.initialLines);
     setName(p.initialName);
     setBaseline({ name: p.initialName, lines: p.initialLines });
   }, [serverKey, p]);
 
   const validation = useMemo(() => validateDeck(lines, cards, { today: p.today, bannedNames: p.bannedNames }), [lines, cards, p.today, p.bannedNames]);
-  const cost = useMemo(() => costDeck(lines, owned, pricing), [lines, owned, pricing]);
+  const cost = useMemo(() => costDeck(lines, NONE_OWNED, pricing), [lines, pricing]);
   const stats = useMemo(() => deckStats(lines, cards), [lines, cards]);
   const names = useMemo(() => new Map([...cards.values()].map((c) => [c.cardId, c.name])), [cards]);
   const snap = (ls: DeckLine[]) => ls.filter((l) => l.quantity > 0).map((l) => ({ cardId: l.cardId, name: names.get(l.cardId) ?? "?", section: l.section, quantity: l.quantity, proxyQuantity: l.proxyQuantity, preferredVariantId: l.preferredVariantId ?? null }));
@@ -131,7 +121,6 @@ export function DeckEditor(p: Props) {
         if (!info) return;
         setCards((m) => new Map(m).set(cardId, info!));
         if (r.pricing[0]) setPricing((m) => new Map(m).set(cardId, r.pricing[0]));
-        setOwned((m) => new Map(m).set(cardId, (r.owned as [string, number][]).find(([id]) => id === cardId)?.[1] ?? 0));
       }
       const target = section ?? defaultSection(info);
       setLines((ls) => {
@@ -263,7 +252,7 @@ export function DeckEditor(p: Props) {
               ))}
             </div>
           </div>
-          {view === "cards" && <DeckGallery lines={lines} cards={cards} owned={owned} edit={galleryEdit} issues={galleryIssues} printings={pricing} formatPrice={fmt} />}
+          {view === "cards" && <DeckGallery lines={lines} cards={cards} edit={galleryEdit} issues={galleryIssues} printings={pricing} formatPrice={fmt} />}
           {view === "list" && SECTIONS.map((s) => {
             const ls = sectionLines(s);
             const count = validation.counts[s] + (s === "MAIN" ? validation.counts.CHAMPION : 0);
@@ -318,14 +307,6 @@ export function DeckEditor(p: Props) {
                               <p className="truncate text-xs text-ink-3">
                                 {c.supertype ? `${c.supertype} ` : ""}
                                 {c.type}
-                                {cl && (
-                                  <>
-                                    {" · "}
-                                    <span className={cl.missing ? "text-caution" : "text-gain"}>
-                                      own {Math.min(owned.get(l.cardId) ?? 0, cl.quantity)}/{cl.quantity}
-                                    </span>
-                                  </>
-                                )}
                                 {l.proxyQuantity > 0 && <> · {l.proxyQuantity} proxy</>}
                               </p>
                               {iss.length > 0 && <p className="mt-0.5 text-xs text-loss">{iss[0].message}</p>}
@@ -438,18 +419,13 @@ export function DeckEditor(p: Props) {
 
           <Panel title="Cost" testid="cost">
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-              <Fact label="Deck value" value={fmt(cost.value)} />
-              <Fact label="You own" value={`${cost.ownedCopies} / ${cost.copies}`} hint="copies" testid="owned-copies" />
-              <Fact label="Cost to complete" value={fmt(cost.costToComplete)} strong testid="cost-to-complete" />
-              <Fact label="Budget to complete" value={fmt(cost.budgetCostToComplete)} testid="budget-to-complete" />
+              <Fact label="Deck value" value={fmt(cost.value)} strong testid="deck-value" />
               <Fact label="Budget build" value={fmt(cost.budgetValue)} hint="cheapest printings" testid="budget-value" />
-              <Fact label="Missing" value={`${cost.missingCopies}`} hint="copies, incl. proxies" testid="missing-copies" />
             </dl>
             <p className="mt-3 text-xs text-ink-3">
               Priced at {p.sourceLabel}
               {cost.unpriced.length > 0 && <> · {cost.unpriced.length} card{cost.unpriced.length === 1 ? "" : "s"} without a price</>}
             </p>
-            <MarkOwned deckId={p.deckId} lines={lines} owned={owned} pricing={pricing} names={names} currency={p.currency} today={p.today} dirty={dirty} />
             {cost.swaps.length > 0 && (
               <details className="mt-3 border-t border-rule pt-3" data-testid="swaps">
                 <summary className="cursor-pointer text-sm font-medium">
@@ -464,28 +440,6 @@ export function DeckEditor(p: Props) {
                       </p>
                     </li>
                   ))}
-                </ul>
-              </details>
-            )}
-            {cost.missingCopies > 0 && (
-              <details className="mt-3 border-t border-rule pt-3" data-testid="still-to-buy">
-                <summary className="cursor-pointer text-sm font-medium">Still to buy · {cost.missingCopies}</summary>
-                <ul className="mt-2 space-y-1 text-xs">
-                  {cost.lines
-                    .filter((l) => l.missing > 0)
-                    .sort((a, b) => b.missingCost - a.missingCost)
-                    .map((l) => (
-                      <li key={l.cardId} className="flex justify-between gap-3">
-                        <span className="min-w-0 truncate">
-                          <span className="num">{l.missing}×</span>{" "}
-                          <Link href={`/cards/${l.cardId}?deck=${p.deckId}#watch`} className="hover:text-quill hover:underline" title="Watch the price">
-                            {names.get(l.cardId)}
-                          </Link>
-                          {l.proxies > 0 && <span className="text-ink-3"> ({l.proxies} proxied)</span>}
-                        </span>
-                        <span className="num shrink-0 text-ink-2">{l.normal?.unit != null ? fmt(l.missingCost) : "—"}</span>
-                      </li>
-                    ))}
                 </ul>
               </details>
             )}

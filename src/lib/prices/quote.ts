@@ -3,7 +3,7 @@
 // override wins) as the dashboard and card pages — so their numbers agree.
 
 import type { PrismaClient } from "@prisma/client";
-import { availableSources, getFx, getPriceBook, getSettings, missingRates } from "@/lib/portfolio/data";
+import { availableSources, getFx, getPriceBook, getSettings, missingRates } from "@/lib/prices/data";
 import { convert } from "@/lib/money/money";
 
 export interface UnitQuote {

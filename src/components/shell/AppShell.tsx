@@ -5,19 +5,18 @@ import { usePathname } from "next/navigation";
 import { MoreHorizontal, Search } from "lucide-react";
 import { Suspense, useState } from "react";
 import { cn } from "@/lib/ui";
-import { CURRENT_PHASE, NAV } from "./nav";
+import { NAV } from "./nav";
 import { CommandPalette } from "./CommandPalette";
 import { DemoBanner } from "./DemoBanner";
 import { NavProgress } from "./NavProgress";
 
-export function AppShell({ children, demo = false, unread = 0 }: { children: React.ReactNode; demo?: boolean; unread?: number }) {
+export function AppShell({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
-  const ready = NAV.filter((n) => n.readyIn <= CURRENT_PHASE);
-  const PRIMARY = ["/dashboard", "/collection", "/decks", "/news"];
-  const primary = PRIMARY.map((h) => ready.find((n) => n.href === h)).filter((n): n is (typeof NAV)[number] => !!n);
-  const secondary = ready.filter((n) => !PRIMARY.includes(n.href));
+  const PRIMARY = ["/cards", "/decks", "/trade", "/rulings"];
+  const primary = PRIMARY.map((h) => NAV.find((n) => n.href === h)).filter((n): n is (typeof NAV)[number] => !!n);
+  const secondary = NAV.filter((n) => !PRIMARY.includes(n.href));
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Sign-in and public share pages stand alone: no navigation into the private app.
@@ -49,23 +48,6 @@ export function AppShell({ children, demo = false, unread = 0 }: { children: Rea
           <ul className="space-y-0.5">
             {NAV.map((item) => {
               const Icon = item.icon;
-              const built = item.readyIn <= CURRENT_PHASE;
-              if (!built) {
-                return (
-                  <li
-                    key={item.href}
-                    className="flex h-9 items-center gap-3 px-3 text-sm text-ink-4"
-                    title={`Arrives in phase ${item.readyIn}`}
-                  >
-                    <Icon size={16} aria-hidden />
-                    <span className="flex-1">{item.label}</span>
-                    <span className="num text-[10px] tracking-wide" aria-hidden>
-                      P{item.readyIn}
-                    </span>
-                    <span className="sr-only">(not available yet, arrives in phase {item.readyIn})</span>
-                  </li>
-                );
-              }
               const active = isActive(item.href);
               return (
                 <li key={item.href}>
@@ -79,12 +61,6 @@ export function AppShell({ children, demo = false, unread = 0 }: { children: Rea
                   >
                     <Icon size={16} aria-hidden className={active ? "text-quill" : undefined} />
                     <span className="flex-1">{item.label}</span>
-                    {item.href === "/news" && unread > 0 && (
-                      <span className="num rounded-full bg-quill px-1.5 py-px text-[11px] font-medium text-quill-ink" data-testid="unread-badge">
-                        {unread}
-                        <span className="sr-only"> unread</span>
-                      </span>
-                    )}
                   </Link>
                 </li>
               );
@@ -149,13 +125,7 @@ export function AppShell({ children, demo = false, unread = 0 }: { children: Rea
                   className={cn("relative flex h-14 flex-col items-center justify-center gap-1 text-[11px]", active ? "text-quill" : "text-ink-3")}
                 >
                   <Icon size={19} aria-hidden />
-                  {item.label === "News & Alerts" ? "Alerts" : item.label}
-                  {item.href === "/news" && unread > 0 && (
-                    <span className="num absolute top-1.5 left-1/2 ml-1.5 rounded-full bg-quill px-1 text-[10px] font-medium text-quill-ink">
-                      {unread}
-                      <span className="sr-only"> unread</span>
-                    </span>
-                  )}
+                  {item.label === "Errata & bans" ? "Errata" : item.label}
                 </Link>
               </li>
             );

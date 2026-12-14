@@ -264,7 +264,7 @@ export function ExportShare({ deckId, deckName, shareToken }: { deckId: string; 
       <div>
         {token ? (
           <div className="space-y-2">
-            <p className="text-sm text-ink-2">Anyone with the link can view this deck (read-only, no prices or collection).</p>
+            <p className="text-sm text-ink-2">Anyone with the link can view this deck (read-only, no prices).</p>
             <div className="flex gap-2">
               <input readOnly value={shareUrl ?? ""} aria-label="Share link" className="h-9 min-w-0 flex-1 rounded-[var(--radius-control)] border border-rule bg-inset px-3 text-xs" />
               <Button

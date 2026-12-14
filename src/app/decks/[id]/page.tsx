@@ -4,9 +4,9 @@ import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
 import { dayKey } from "@/config/app";
-import { getFx, getPriceSeries, getSettings, missingRates, seriesDays } from "@/lib/portfolio/data";
-import { priceOn } from "@/lib/portfolio/compute";
-import { deckLinesFromRows, loadBannedNames, loadDeckCards, loadDeckPricing, loadOwned } from "@/lib/decks/data";
+import { getFx, getPriceSeries, getSettings, missingRates, seriesDays } from "@/lib/prices/data";
+import { priceOn } from "@/lib/prices/data";
+import { deckLinesFromRows, loadBannedNames, loadDeckCards, loadDeckPricing } from "@/lib/decks/data";
 import { formatDiff, type DiffEntry } from "@/lib/decks/diff";
 import { winRates } from "@/lib/decks/winrate";
 import type { UnrecognizedLine } from "@/lib/decks/resolve";
@@ -51,10 +51,9 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
     );
   }
 
-  const [cards, pricing, owned, banned, legendCards] = await Promise.all([
+  const [cards, pricing, banned, legendCards] = await Promise.all([
     loadDeckCards(db, cardIds),
     loadDeckPricing(db, userId, cardIds, settings.defaultValuationSource, fx.table, display),
-    loadOwned(db, userId, cardIds),
     loadBannedNames(db),
     db.card.findMany({ where: { type: "Legend" }, select: { name: true }, orderBy: { name: "asc" } }),
   ]);
@@ -106,7 +105,6 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
         initialLines={lines}
         cards={[...cards.values()]}
         pricing={[...pricing.values()]}
-        owned={[...owned.entries()]}
         bannedNames={banned}
         today={today}
         currency={display}

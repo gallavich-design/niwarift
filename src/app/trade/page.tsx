@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
-import { getSettings } from "@/lib/portfolio/data";
+import { getSettings } from "@/lib/prices/data";
 import { valuationSource } from "@/lib/prices/quote";
 import { SOURCE_LABEL } from "@/lib/domain/enums";
 import { PageHeader } from "@/components/ui/PageHeader";

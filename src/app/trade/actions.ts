@@ -6,7 +6,7 @@ import { z } from "zod";
 import { db } from "@/lib/db";
 import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
 import { quoteVariants } from "@/lib/prices/quote";
-import type { Result } from "@/app/collection/actions";
+import type { Result } from "@/lib/result";
 
 /** Unit prices in the display currency — the same numbers card pages show. */
 export async function quoteTrade(variantIds: string[]) {

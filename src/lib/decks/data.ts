@@ -5,7 +5,7 @@ import { pipeSplit } from "@/lib/catalog/grouping";
 import { ART_LABEL, type VariantArt } from "@/lib/domain/enums";
 import { convert, type FxTable } from "@/lib/money/money";
 import { dayKey } from "@/config/app";
-import { getPriceBook } from "@/lib/portfolio/data";
+import { getPriceBook } from "@/lib/prices/data";
 import type { CardPricing } from "./cost";
 import type { DeckCardInfo, DeckLine, Section } from "./types";
 import type { SnapshotLine } from "./diff";
@@ -124,18 +124,6 @@ export async function loadPrintingArt(db: PrismaClient, variantIds: string[]): P
     out.set(v.cardId, [...(out.get(v.cardId) ?? []), entry]);
   }
   return out;
-}
-
-/** Copies you own of each card, any printing. */
-export async function loadOwned(db: PrismaClient, userId: string, cardIds: string[]): Promise<Map<string, number>> {
-  if (!cardIds.length) return new Map();
-  const lots = await db.lot.findMany({
-    where: { userId, remainingQuantity: { gt: 0 }, variant: { cardId: { in: cardIds } } },
-    select: { remainingQuantity: true, variant: { select: { cardId: true } } },
-  });
-  const m = new Map<string, number>();
-  for (const l of lots) m.set(l.variant.cardId, (m.get(l.variant.cardId) ?? 0) + l.remainingQuantity);
-  return m;
 }
 
 /** Banned card names right now (Phase 4 rulings feed). The config list is merged in by the validator. */

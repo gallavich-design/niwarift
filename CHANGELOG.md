@@ -1,5 +1,18 @@
 # Changelog
 
+## 2026-12-14 — Slimmed down: prices, decks, trade and errata only
+
+No schema changes. Existing data is left in the database; the screens that used it are gone.
+
+- **Removed screens:** Dashboard, Collection (orders, sales, set binder, bulk import), Meta, Events, Watchlist, News & Alerts, Sealed and Reports. The home page now opens **Cards**.
+- **Card page:** no more Add to collection / Add purchase / Record sale, Your copies, Watch, "Import or buy local" or meta-deck chip. Prices, price history, local and manual prices, rules text, errata, rulings and printings stay.
+- **Errata & bans** (`/rulings`, in the sidebar) replaces the rulings tab of News & Alerts: add and read errata, bans, unbans and rotations. Rulings no longer send alerts.
+- **Decks:** ownership is gone ("You own", "Cost to complete", "Still to buy", "I own all of these"). The cost panel shows deck value and the budget build with its swaps. Legality, stats, versions, match log, share link, text export and image export are unchanged.
+- **Trade:** haves no longer show "you own N".
+- **Settings:** storage locations, data export/import and demo data are gone.
+- The daily price job no longer records sealed-product prices or checks watch alerts. Every page no longer counts unread alerts, which saves a database query per page.
+- Dependencies removed: `pdfkit`, `recharts`.
+
 ## 2026-11-13 — Events (Bangkok first)
 
 Schema: new tables **Venue** and **Event** (migration `events_venues`). Additive only — no existing table changes, no data moves. Included in data export/import.

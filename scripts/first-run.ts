@@ -16,7 +16,7 @@ const db = new PrismaClient();
   const c = await syncCatalog(db, catalogProvider());
   console.log("[first-run] cards synced", JSON.stringify(c).slice(0, 200));
   const p = await runPriceJob(db);
-  console.log(`[first-run] prices for ${p.day}: ${p.snapshots} snapshots, ${p.sealedSnapshots} sealed`);
+  console.log(`[first-run] prices for ${p.day}: ${p.snapshots} snapshots`);
 })()
   .catch((e) => console.error("[first-run] failed — use Settings → Sync now:", (e as Error).message))
   .finally(() => db.$disconnect());

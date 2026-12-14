@@ -28,15 +28,15 @@ describe("sign-in session", () => {
 
   it("keeps share links, cron and PWA files public — and nothing else", () => {
     for (const p of ["/login", "/share/deck/abc", "/share/trade/xyz", "/api/cron/sync-prices", "/manifest.webmanifest", "/sw.js", "/icons/icon-192.png"]) expect(isPublicPath(p)).toBe(true);
-    for (const p of ["/", "/dashboard", "/api/data/export", "/api/reports/value", "/settings", "/shared", "/sharex"]) expect(isPublicPath(p)).toBe(false);
+    for (const p of ["/", "/cards", "/decks", "/settings", "/shared", "/sharex"]) expect(isPublicPath(p)).toBe(false);
   });
 
   it("only redirects within the app after sign-in", () => {
     expect(safeNext("/decks/1?x=2")).toBe("/decks/1?x=2");
-    expect(safeNext("//evil.example")).toBe("/dashboard");
-    expect(safeNext("https://evil.example")).toBe("/dashboard");
-    expect(safeNext("/login")).toBe("/dashboard");
-    expect(safeNext(null)).toBe("/dashboard");
+    expect(safeNext("//evil.example")).toBe("/cards");
+    expect(safeNext("https://evil.example")).toBe("/cards");
+    expect(safeNext("/login")).toBe("/cards");
+    expect(safeNext(null)).toBe("/cards");
   });
 
   it("compares strings in full", () => {

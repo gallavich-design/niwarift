@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
-import { getFx, getSettings } from "@/lib/portfolio/data";
+import { getFx, getSettings } from "@/lib/prices/data";
 import { loadDeckPricing } from "@/lib/decks/data";
 import { toCsv, toText, type ExportLine } from "@/lib/decks/exportList";
 import { formatMoney } from "@/lib/money/money";

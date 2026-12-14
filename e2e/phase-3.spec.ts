@@ -109,7 +109,6 @@ test("budget build is never more than the normal build and lists each swap", asy
   const value = money(await cost.locator("dd").first().textContent());
   const budget = money(await page.getByTestId("budget-value").textContent());
   expect(budget).toBeLessThanOrEqual(value);
-  expect(money(await page.getByTestId("budget-to-complete").textContent())).toBeLessThanOrEqual(money(await page.getByTestId("cost-to-complete").textContent()));
   if (budget < value) {
     await page.getByTestId("swaps").locator("summary").click();
     await expect(page.getByTestId("swaps").locator("li").first()).toContainText("→");

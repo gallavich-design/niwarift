@@ -3,8 +3,8 @@ import { Check, X } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
 import { dayKey } from "@/config/app";
-import { getFx, getSettings } from "@/lib/portfolio/data";
-import { deckLinesFromRows, loadBannedNames, loadDeckCards, loadDeckPricing, loadOwned } from "@/lib/decks/data";
+import { getFx, getSettings } from "@/lib/prices/data";
+import { deckLinesFromRows, loadBannedNames, loadDeckCards, loadDeckPricing } from "@/lib/decks/data";
 import { validateDeck } from "@/lib/decks/validate";
 import { costDeck } from "@/lib/decks/cost";
 import { winRates } from "@/lib/decks/winrate";
@@ -28,10 +28,9 @@ export default async function DecksPage() {
   const display = settings.displayCurrency;
   const cardIds = [...new Set(decks.flatMap((d) => d.cards.map((c) => c.cardId)))];
   const canPrice = !!fx.table[display];
-  const [cards, pricing, owned, banned] = await Promise.all([
+  const [cards, pricing, banned] = await Promise.all([
     loadDeckCards(db, cardIds),
     canPrice ? loadDeckPricing(db, userId, cardIds, settings.defaultValuationSource, fx.table, display) : Promise.resolve(new Map()),
-    loadOwned(db, userId, cardIds),
     loadBannedNames(db),
   ]);
   const today = dayKey();
@@ -47,13 +46,13 @@ export default async function DecksPage() {
         }
       />
       {decks.length === 0 ? (
-        <EmptyState title="No decks yet" body="Paste a decklist or start from a Legend — you'll see what it costs and what you already own." action={{ href: "/decks/new", label: "New deck" }} />
+        <EmptyState title="No decks yet" body="Paste a decklist or start from a Legend — you'll see what it's worth and whether it's legal." action={{ href: "/decks/new", label: "New deck" }} />
       ) : (
         <ul className="grid gap-3 md:grid-cols-2">
           {decks.map((d) => {
             const lines = deckLinesFromRows(d.cards);
             const v = validateDeck(lines, cards, { today, bannedNames: banned });
-            const c = costDeck(lines, owned, pricing);
+            const c = costDeck(lines, new Map(), pricing);
             const legend = lines.find((l) => l.section === "LEGEND");
             const lc = legend ? cards.get(legend.cardId) : undefined;
             const wr = winRates(d.matches).overall;
@@ -82,8 +81,8 @@ export default async function DecksPage() {
                         <span className="num text-sm text-ink">{canPrice ? formatMoney(c.value, display) : "—"}</span>
                       </span>
                       <span>
-                        <span className="block text-ink-3">To complete</span>
-                        <span className="num text-sm text-ink">{canPrice ? formatMoney(c.costToComplete, display) : "—"}</span>
+                        <span className="block text-ink-3">Budget</span>
+                        <span className="num text-sm text-ink">{canPrice ? formatMoney(c.budgetValue, display) : "—"}</span>
                       </span>
                       <span>
                         <span className="block text-ink-3">Win rate</span>
@@ -91,7 +90,7 @@ export default async function DecksPage() {
                       </span>
                     </span>
                     <span className="mt-2 block text-xs text-ink-3">
-                      <span className="num">{c.ownedCopies}</span>/<span className="num">{c.copies}</span> cards owned
+                      <span className="num">{c.copies}</span> cards
                       {pending > 0 && <span className="text-caution"> · {pending} import lines to fix</span>}
                       {hasBanned && <span className="font-medium text-loss"> · ✕ has a banned card</span>}
                       {rot && <span> · {rotationLabel(today, rot)}</span>}
