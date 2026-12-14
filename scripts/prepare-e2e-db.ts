@@ -21,7 +21,7 @@ async function main() {
     // Tests reason about "today" and "yesterday": keep only the newest day of prices and file it under
     // today, so results don't depend on when dev.db was last synced.
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
-    for (const model of ["priceSnapshot", "sealedPriceSnapshot"] as const) {
+    for (const model of ["priceSnapshot"] as const) {
       const m = db[model] as unknown as {
         findFirst(a: object): Promise<{ day: string } | null>;
         deleteMany(a: object): Promise<unknown>;

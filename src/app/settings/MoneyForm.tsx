@@ -43,7 +43,7 @@ export function MoneyForm({
     >
       <div className="flex flex-wrap gap-6">
         <Segmented label="Show money in" name="display-currency" value={currency} onChange={setCurrency} options={CURRENCIES.map((c) => ({ value: c, label: c }))} />
-        <Segmented label="Value my collection at" name="valuation" value={source} onChange={setSource} options={sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))} />
+        <Segmented label="Price cards at" name="valuation" value={source} onChange={setSource} options={sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))} />
       </div>
 
       <fieldset>

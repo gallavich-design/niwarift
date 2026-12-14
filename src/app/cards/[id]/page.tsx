@@ -3,33 +3,23 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
 import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
-import { dayKey } from "@/config/app";
+import { addDays, dayKey } from "@/config/app";
 import { CardArt, DomainChip, Ticker } from "@/components/cards/bits";
 import { DomainStripe } from "@/components/cards/DomainStripe";
 import { RulesText } from "@/components/cards/RulesText";
 import { pipeSplit } from "@/lib/catalog/grouping";
 import { ART_LABEL, SOURCE_LABEL, type VariantArt } from "@/lib/domain/enums";
-import { getFx, getSettings, missingRates } from "@/lib/portfolio/data";
-import { conditionFactor } from "@/lib/portfolio/compute";
-import { remainingCost } from "@/lib/money/fifo";
+import { getFx, getSettings, missingRates } from "@/lib/prices/data";
 import { convert, formatMoney } from "@/lib/money/money";
-import { compareImportVsLocal, landedRatioE6 } from "@/lib/portfolio/importVsLocal";
 import { SOURCE_SERIES_COLOR } from "@/config/chartColors";
 import { LineChart } from "@/components/charts/LineChart";
 import { Delta, SourceStamp } from "@/components/money/Money";
-import { Button } from "@/components/ui/Button";
 import { cn } from "@/lib/ui";
-import { Disclosure, LocalPriceForm, ManualPriceForm, MoveLotSelect, RemoveCopies } from "./PriceForms";
+import { Disclosure, LocalPriceForm, ManualPriceForm } from "./PriceForms";
 import { AddToDeck } from "./AddToDeck";
-import { QuickAdd } from "./QuickAdd";
-import { isAlreadyOwned } from "@/lib/collection/owned";
-import { suggestBinder } from "@/lib/collection/binderChoice";
-import { quoteVariants } from "@/lib/prices/quote";
-import { WatchForm } from "./WatchForm";
 import { ErrataDiff } from "@/components/cards/ErrataDiff";
 import { RULING_LABEL, type RulingType } from "@/lib/rulings/service";
 import { rotationLabel } from "@/lib/rulings/rotation";
-import { addDays } from "@/config/app";
 import { SECTION_LABEL, type Section } from "@/lib/decks/types";
 
 export const dynamic = "force-dynamic";
@@ -45,9 +35,9 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
   return { title: card?.name ?? "Card" };
 }
 
-export default async function CardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string; deck?: string }> }) {
+export default async function CardPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ v?: string }> }) {
   const { id } = await params;
-  const { v, deck: watchDeckId } = await searchParams;
+  const { v } = await searchParams;
   const card = await load(id);
   if (!card) notFound();
   const userId = await getCurrentUserId();
@@ -65,28 +55,21 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   );
   const variantIds = variants.map((x) => x.id);
 
-  const [snaps, localReports, manual, lots, locations, importLines, myDecks, usedIn, rulings, metaCount, watches] = await Promise.all([
+  const [snaps, localReports, manual, myDecks, usedIn, rulings] = await Promise.all([
     db.priceSnapshot.findMany({ where: { variantId: { in: variantIds } }, orderBy: { day: "asc" } }),
     db.localPriceReport.findMany({ where: { userId, variantId: { in: variantIds } }, orderBy: [{ seenOn: "asc" }, { createdAt: "asc" }] }),
     db.manualPrice.findMany({ where: { userId, variantId: { in: variantIds } } }),
-    db.lot.findMany({ where: { userId, variantId: { in: variantIds }, remainingQuantity: { gt: 0 } }, include: { storageLocation: true, order: { select: { id: true, seller: true } } }, orderBy: { acquiredOn: "asc" } }),
-    db.storageLocation.findMany({ where: { userId }, orderBy: { name: "asc" }, select: { id: true, name: true, type: true } }),
-    db.lot.findMany({ where: { userId, order: { currency: "USD" } }, select: { quantity: true, unitPrice: true, landedTotal: true } }),
     db.deck.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true } }),
     db.deckCard.findMany({ where: { cardId: card.id, deck: { userId } }, include: { deck: { select: { id: true, name: true } } } }),
     db.rulingEvent.findMany({
       where: { OR: [{ cards: { some: { cardId: card.id } } }, { type: "ROTATION", setCode: card.set.code }] },
       orderBy: [{ effectiveOn: "desc" }, { createdAt: "desc" }],
     }),
-    db.metaDeck.count({ where: { userId, cards: { some: { cardId: card.id } } } }),
-    db.watchItem.findMany({ where: { userId, variantId: { in: variantIds } } }),
   ]);
 
-  const heldByVariant = new Map<string, number>();
-  for (const l of lots) heldByVariant.set(l.variantId, (heldByVariant.get(l.variantId) ?? 0) + l.remainingQuantity);
-  // Default to a printing you own, else the base art.
+  // Default to the base art.
   const selected =
-    variants.find((x) => x.id === v) ?? variants.find((x) => heldByVariant.has(x.id)) ?? variants.find((x) => x.imageUrl === card.imageUrl) ?? variants[0];
+    variants.find((x) => x.id === v) ?? variants.find((x) => x.imageUrl === card.imageUrl) ?? variants[0];
 
   const domains = pipeSplit(card.domains);
   const landscape = card.orientation === "landscape";
@@ -134,41 +117,8 @@ export default async function CardPage({ params, searchParams }: { params: Promi
       ].filter((s) => s.points.length > 0)
     : [];
 
-  // ── Import or buy local ──
-  const ivl = compareImportVsLocal({
-    tcgMarketUsd: tcg?.currency === "USD" ? (tcg.market ?? tcg.mid ?? null) : null,
-    ratioE6: landedRatioE6(importLines),
-    localThb: latestLocal?.price ?? null,
-    fx: fx.table,
-    currency: "THB",
-  });
-
-  // ── Valuation quote used for "your copies" (manual > default source) ──
-  const quoteFor = (variantId: string): { amount: number; currency: string; source: string } | null => {
-    const m = manual.find((x) => x.variantId === variantId);
-    if (m) return { amount: m.price, currency: m.currency, source: "MANUAL" };
-    if (settings.defaultValuationSource === "LOCAL") {
-      const r = localReports.filter((x) => x.variantId === variantId).at(-1);
-      return r ? { amount: r.price, currency: r.currency, source: "LOCAL" } : null;
-    }
-    const s = snaps.filter((x) => x.variantId === variantId && x.source === settings.defaultValuationSource).at(-1);
-    const amt = s ? (s.market ?? s.mid ?? s.low) : null;
-    return s && amt != null ? { amount: amt, currency: s.currency, source: s.source } : null;
-  };
   const latestTcgByVariant = new Map<string, (typeof snaps)[number]>();
   for (const s of snaps) if (s.source === "TCGPLAYER") latestTcgByVariant.set(s.variantId, s);
-  const selectedHeld = heldByVariant.get(selected.id) ?? 0;
-  // Market price of the selected printing for "Add to collection" (display currency, chosen source).
-  const quickQuote = await quoteVariants(db, userId, demo, [selected.id]);
-  const quickMarket = quickQuote.quotes[selected.id]?.unit ?? null;
-  // Default binder: one named after this printing's set if you have it, else where you keep this card already, else none.
-  const quickBinder = locations.some((l) => l.name.toLowerCase() === selected.set.code.toLowerCase())
-    ? suggestBinder(locations, selected.set.code)
-    : lots.find((l) => l.storageLocationId)?.storageLocationId
-      ? { id: lots.find((l) => l.storageLocationId)!.storageLocationId! }
-      : { none: true as const };
-  const watch = watches.find((w) => w.variantId === selected.id) ?? null;
-  const watchDeck = watchDeckId ? (myDecks.find((d) => d.id === watchDeckId) ?? null) : null;
   const rotatesOn = card.set.rotatesOn ? dayKey(card.set.rotatesOn) : null;
   const errata = rulings.find((r) => r.type === "ERRATA" && r.newText);
 
@@ -180,7 +130,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const sinceRelease =
     release && Date.parse(release) > Date.now() - 400 * 86_400_000
       ? [
-          { label: "Pre-order", amount: watch?.preorderPrice != null ? { a: watch.preorderPrice, c: watch.currency ?? display } : beforeRelease ? { a: beforeRelease.market ?? beforeRelease.mid ?? beforeRelease.low!, c: beforeRelease.currency } : null },
+          { label: "Pre-order", amount: beforeRelease ? { a: beforeRelease.market ?? beforeRelease.mid ?? beforeRelease.low!, c: beforeRelease.currency } : null },
           { label: "Week 1", amount: (() => { const s = atOrAfter(addDays(release, 7)); return s && s.day <= addDays(release, 13) ? { a: s.market ?? s.mid ?? s.low!, c: s.currency } : null; })() },
           { label: "Week 4", amount: (() => { const s = atOrAfter(addDays(release, 28)); return s && s.day <= addDays(release, 41) ? { a: s.market ?? s.mid ?? s.low!, c: s.currency } : null; })() },
           { label: "Now", amount: tcgSel.at(-1) ? { a: tcgSel.at(-1)!.market ?? tcgSel.at(-1)!.mid ?? tcgSel.at(-1)!.low!, c: tcgSel.at(-1)!.currency } : null },
@@ -210,7 +160,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
             </span>
           </div>
           <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-[-0.015em] md:text-[32px]">{card.name}</h1>
-          {(rotatesOn || metaCount > 0 || rulings.some((r) => r.type === "BAN")) && (
+          {(rotatesOn || rulings.some((r) => r.type === "BAN")) && (
             <p className="mt-2 flex flex-wrap gap-2 text-xs">
               {rotatesOn && (
                 <span className={cn("rounded-full px-2.5 py-1", rotatesOn <= today ? "bg-loss-tint text-loss" : "bg-inset text-ink-2")} data-testid="rotation-chip">
@@ -218,11 +168,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 </span>
               )}
               {banState(rulings) === "BAN" && <span className="rounded-full bg-loss-tint px-2.5 py-1 font-medium text-loss">✕ Banned</span>}
-              {metaCount > 0 && (
-                <Link href="/meta" className="rounded-full bg-quill-tint px-2.5 py-1 text-quill hover:underline">
-                  In {metaCount} meta {metaCount === 1 ? "deck" : "decks"}
-                </Link>
-              )}
             </p>
           )}
           <p className="mt-1 text-ink-2">{typeLine}</p>
@@ -231,25 +176,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
           <PriceHeadline snaps={selSnaps.filter((s) => s.source === "TCGPLAYER")} manual={selManual} conv={conv} display={display} />
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <QuickAdd
-              key={selected.id}
-              variantId={selected.id}
-              cardName={card.name}
-              printingLabel={`${selected.set.code}·${String(selected.collectorNumber ?? "").padStart(3, "0")} ${ART_LABEL[selected.art as VariantArt]} ${selected.finish === "FOIL" ? "Foil" : "Normal"}`}
-              market={quickMarket}
-              currency={quickQuote.currency}
-              locations={locations}
-              defaultBinder={quickBinder}
-              today={today}
-            />
-            <Button asChild variant="secondary">
-              <Link href={`/collection/add?variant=${selected.id}`}>Add purchase</Link>
-            </Button>
-            {selectedHeld > 0 && (
-              <Button asChild variant="secondary">
-                <Link href={`/collection/sell?variant=${selected.id}`}>Record sale</Link>
-              </Button>
-            )}
             <AddToDeck cardId={card.id} decks={myDecks} />
           </div>
           {usedIn.length > 0 && (
@@ -318,7 +244,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 {rulings.map((r) => (
                   <li key={r.id} className="flex gap-3">
                     <span className="num w-24 shrink-0 text-xs text-ink-3">{dayKey(r.effectiveOn)}</span>
-                    <Link href={`/news/${r.id}`} className="min-w-0 flex-1 hover:text-quill">
+                    <Link href={`/rulings/${r.id}`} className="min-w-0 flex-1 hover:text-quill">
                       <span className="font-medium">{RULING_LABEL[r.type as RulingType]}</span> — {r.title}
                     </Link>
                   </li>
@@ -396,41 +322,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
               </div>
             )}
 
-            {/* Import or buy local? */}
-            <div className="mt-4 rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" data-testid="import-vs-local">
-              <h3 className="eyebrow mb-3">Import or buy local?</h3>
-              <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <p className="text-xs text-ink-3">Import from TCGplayer</p>
-                  <p className="num mt-0.5 text-lg font-medium">{ivl.importEstimate != null ? formatMoney(ivl.importEstimate, "THB") : "—"}</p>
-                  <p className="text-xs text-ink-3">
-                    {ivl.ratioE6 != null ? (
-                      <>
-                        market × <span className="num">{(ivl.ratioE6 / 1e6).toFixed(2)}</span> your avg landed cost
-                      </>
-                    ) : (
-                      "Add a USD order to estimate import costs"
-                    )}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-xs text-ink-3">Local, latest seen</p>
-                  <p className="num mt-0.5 text-lg font-medium">{ivl.local != null ? formatMoney(ivl.local, "THB") : "—"}</p>
-                  <p className="text-xs text-ink-3">{latestLocal ? `${latestLocal.whereSeen}, ${dayKey(latestLocal.seenOn)}` : "Report one above"}</p>
-                </div>
-              </div>
-              {ivl.cheaper && (
-                <p className={cn("mt-3 border-t border-rule pt-3 text-sm font-medium", ivl.cheaper === "SAME" ? "text-ink-2" : "text-ink")}>
-                  {ivl.cheaper === "SAME" ? (
-                    "Same price either way."
-                  ) : (
-                    <>
-                      {ivl.cheaper === "LOCAL" ? "Buy local" : "Import"} — cheaper by <span className="num">{formatMoney(ivl.difference!, "THB")}</span>
-                    </>
-                  )}
-                </p>
-              )}
-            </div>
           </section>
 
           {sinceRelease && sinceRelease.some((x) => x.amount) && (
@@ -455,93 +346,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
             </section>
           )}
 
-          <section id="watch" className="mt-4 scroll-mt-6 rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" aria-labelledby="watch-h">
-            <h3 id="watch-h" className="eyebrow mb-3">
-              {watch ? "Watching this printing" : "Watch this printing"}
-            </h3>
-            <WatchForm
-              variantId={selected.id}
-              existing={watch}
-              defaultCurrency={display}
-              deck={watchDeck}
-              showPreorder={selected.set.status === "PREVIEW" || !!(release && Date.parse(release) > Date.now() - 60 * 86_400_000) || watch?.preorderPrice != null}
-            />
-          </section>
-
-          {/* ── Your copies ── */}
-          <section className="mt-8" aria-labelledby="mine-h">
-            <h2 id="mine-h" className="mb-3 text-lg font-semibold">
-              Your copies
-            </h2>
-            {lots.length === 0 ? (
-              <p className="rounded-[var(--radius-panel)] border border-dashed border-rule-strong px-4 py-5 text-center text-sm text-ink-3">
-                You don&apos;t own this card yet.{" "}
-                <Link href={`/collection/add?variant=${selected.id}`} className="text-quill hover:underline">
-                  Add a purchase
-                </Link>
-              </p>
-            ) : (
-              <ul className="overflow-hidden rounded-[var(--radius-panel)] border border-rule bg-sheet" data-testid="your-copies">
-                {lots.map((l) => {
-                  const lv = variants.find((x) => x.id === l.variantId)!;
-                  const q = quoteFor(l.variantId);
-                  const cost = remainingCost(l);
-                  const costD = conv(cost, l.currency);
-                  const value = q && canConvert ? Math.round(conv(q.amount, q.currency)! * l.remainingQuantity * conditionFactor(l.condition, settings.conditionMultipliers)) : null;
-                  const pl = value != null && costD != null ? value - costD : null;
-                  return (
-                    <li key={l.id} className="border-b border-rule-soft px-4 py-3 last:border-b-0">
-                      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-                        <div className="min-w-0">
-                          <p className="text-sm">
-                            <span className="num font-medium">{l.remainingQuantity}×</span> {ART_LABEL[lv.art as VariantArt]} · {lv.finish === "FOIL" ? "Foil" : "Normal"} · {l.condition}
-                          </p>
-                          <p className="mt-0.5 text-xs text-ink-3">
-                            {isAlreadyOwned(l) ? (
-                              <>
-                                Already owned · since <span className="num">{dayKey(l.acquiredOn)}</span> ·{" "}
-                                {l.landedTotal > 0 ? (
-                                  <>
-                                    value tracked from <span className="num">{formatMoney(Math.floor(l.landedTotal / l.quantity), l.currency)}</span> each
-                                  </>
-                                ) : (
-                                  "no cost recorded"
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                {l.packOpeningId ? "Pulled" : "Bought"} <span className="num">{dayKey(l.acquiredOn)}</span>
-                                {l.order && (
-                                  <>
-                                    {" "}
-                                    from{" "}
-                                    <Link href={`/collection/orders/${l.order.id}`} className="hover:text-quill hover:underline">
-                                      {l.order.seller}
-                                    </Link>
-                                  </>
-                                )}{" "}
-                                · landed <span className="num">{formatMoney(Math.floor(l.landedTotal / l.quantity), l.currency)}</span> each
-                              </>
-                            )}
-                          </p>
-                          <div className="mt-1.5 flex flex-wrap items-center gap-2">
-                            <MoveLotSelect lotId={l.id} current={l.storageLocationId} locations={locations} />
-                            <RemoveCopies lotId={l.id} remaining={l.remainingQuantity} label={`${ART_LABEL[lv.art as VariantArt]} ${lv.finish === "FOIL" ? "foil" : "normal"} ${l.condition}`} />
-                          </div>
-                        </div>
-                        <div className="text-right text-sm">
-                          <p className="num font-medium">{value != null ? formatMoney(value, display) : "—"}</p>
-                          <Delta amount={pl} currency={display} pct={pl != null && costD ? (pl / costD) * 100 : null} className="text-xs" />
-                          {q && <p className="text-[11px] text-ink-3">{SOURCE_LABEL[q.source]}</p>}
-                        </div>
-                      </div>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </section>
-
           {/* ── Printings ── */}
           <section className="mt-8" aria-labelledby="printings-h">
             <div className="mb-3 flex items-baseline justify-between">
@@ -554,7 +358,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
               {variants.map((p) => {
                 const isSel = p.id === selected?.id;
                 const ts = latestTcgByVariant.get(p.id);
-                const held = heldByVariant.get(p.id);
                 return (
                   <li key={p.id} className="border-b border-rule-soft last:border-b-0">
                     <div className={cn("flex items-center gap-3 px-3 py-2.5 sm:px-4", isSel && "bg-quill-tint/60")}>
@@ -571,11 +374,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                             <Ticker setCode={p.set.code} number={p.collectorNumber} />
                             {p.rarity && <span>{p.rarity}</span>}
                             <span className="num">{p.language}</span>
-                            {held && (
-                              <span className="num rounded-[3px] bg-quill-tint px-1.5 text-quill">
-                                own {held}
-                              </span>
-                            )}
                           </span>
                         </span>
                         <span className="num shrink-0 text-right text-sm">

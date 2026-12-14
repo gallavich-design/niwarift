@@ -30,19 +30,6 @@ test("card page shows image, rules text, stats and every printing", async ({ pag
   expect(await printings.count()).toBeGreaterThanOrEqual(1);
 });
 
-test("a new storage location appears in Settings", async ({ page }) => {
-  const name = `Binder E2E ${Date.now()}`;
-  await page.goto("/settings");
-  await page.getByLabel("Name").fill(name);
-  await page.getByText("Deck box", { exact: true }).click();
-  await page.getByRole("button", { name: "Add location" }).click();
-  await expect(page.locator("#locations ul").getByText(name)).toBeVisible();
-  // clean up
-  await page.getByRole("button", { name: `Delete ${name}` }).click();
-  await page.getByRole("button", { name: "Delete", exact: true }).click();
-  await expect(page.locator("#locations ul").getByText(name)).toHaveCount(0);
-});
-
 test.describe("phone width", () => {
   test.use({ viewport: { width: 375, height: 812 } });
   for (const path of ["/cards", "/cards?q=yi", "/settings"]) {

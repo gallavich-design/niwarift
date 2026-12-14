@@ -8,7 +8,6 @@ import { fetchUsdRates } from "@/lib/providers/fx";
 import { fetchGroup, fetchGroups, type TcgPriceRow } from "@/lib/providers/tcgcsv";
 import { sleep } from "@/lib/providers/http";
 import { encodeFinishes, reconcileFinishes } from "@/lib/catalog/finishes";
-import { evaluateWatches } from "@/lib/alerts/service";
 
 export interface PriceJobResult {
   day: string;
@@ -16,11 +15,9 @@ export interface PriceJobResult {
   groups: number;
   products: number;
   snapshots: number;
-  sealedSnapshots: number;
   unmatchedPrices: number;
   finishes: { created: number; converted: number; removed: number };
   warnings: string[];
-  watchAlerts: number;
   ms: number;
 }
 
@@ -106,7 +103,7 @@ export async function runPriceJob(db: PrismaClient, opts: { day?: string } = {})
     for (const p of allPrices) {
       const ids = byKey.get(`${p.productId}|${p.finish}`);
       if (!ids) {
-        unmatched++; // sealed products and sets Riftcodex doesn't list yet
+        unmatched++; // sealed products (not tracked) and sets Riftcodex doesn't list yet
         continue;
       }
       if (p.market == null && p.low == null && p.mid == null) continue;
@@ -126,43 +123,12 @@ export async function runPriceJob(db: PrismaClient, opts: { day?: string } = {})
       snapshots += Math.min(BATCH, writes.length - i);
     }
 
-    // 4b. Sealed products (booster boxes, packs…): TcgProduct rows with no collector number/rarity.
-    const sealedIds = new Set((await db.tcgProduct.findMany({ where: { isSingle: false }, select: { productId: true } })).map((p) => p.productId));
-    const sealedWrites = allPrices.filter((p) => sealedIds.has(p.productId) && !byKey.has(`${p.productId}|${p.finish}`) && (p.market != null || p.low != null || p.mid != null));
-    // One price per sealed product: prefer the NORMAL row.
-    const sealedByProduct = new Map<string, TcgPriceRow>();
-    for (const p of sealedWrites) if (!sealedByProduct.has(p.productId) || p.finish === "NORMAL") sealedByProduct.set(p.productId, p);
-    const sealedRows = [...sealedByProduct.values()];
-    for (let i = 0; i < sealedRows.length; i += BATCH) {
-      await db.$transaction(
-        sealedRows.slice(i, i + BATCH).map((p) => {
-          const data = { market: p.market, low: p.low, mid: p.mid, currency: p.currency, capturedAt: new Date() };
-          return db.sealedPriceSnapshot.upsert({
-            where: { tcgplayerId_source_day: { tcgplayerId: p.productId, source: "TCGPLAYER", day } },
-            update: data,
-            create: { tcgplayerId: p.productId, source: "TCGPLAYER", day, ...data },
-          });
-        }),
-      );
-    }
-    unmatched -= sealedWrites.length;
-
-    // 5. Watchlist alerts
-    let watchAlerts = 0;
-    try {
-      watchAlerts = await evaluateWatches(db);
-    } catch (e) {
-      warnings.push(`Watch alerts failed: ${(e as Error).message}`);
-    }
-
     const result: PriceJobResult = {
-      watchAlerts,
       day,
       fx,
       groups: groups.length,
       products: productCount,
       snapshots,
-      sealedSnapshots: sealedRows.length,
       unmatchedPrices: unmatched,
       finishes,
       warnings,

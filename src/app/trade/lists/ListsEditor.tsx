@@ -43,7 +43,6 @@ export function ListsEditor({ haves, wants, currency, shareUrl }: { haves: Trade
                   <p className="truncate text-sm font-medium">{r.variant.name}</p>
                   <p className="num truncate text-xs text-ink-3">
                     {variantLabel(r.variant)}
-                    {kind === "HAVE" && <span className={r.owned < r.quantity ? "text-caution" : undefined}> · you own {r.owned}</span>}
                   </p>
                   <p className="text-xs">
                     <span className="num">{r.quote ? formatMoney(r.quote.unit, currency) : "—"}</span> <span className="text-ink-3">each</span>{" "}
@@ -88,7 +87,7 @@ export function ListsEditor({ haves, wants, currency, shareUrl }: { haves: Trade
           </>
         ) : (
           <>
-            <p className="min-w-0 flex-1 text-sm text-ink-2">Share a read-only page of both lists — names, printings, quantities and market prices. Nothing else from your collection.</p>
+            <p className="min-w-0 flex-1 text-sm text-ink-2">Share a read-only page of both lists — names, printings, quantities and market prices. Nothing else.</p>
             <Button size="sm" onClick={() => run(() => setTradeSharing(true))} disabled={pending}>
               Create share link
             </Button>

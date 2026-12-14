@@ -1,6 +1,9 @@
 # Rift Ledger
 
-A Riftbound collection, portfolio and deck tracker. Light mode only.
+A Riftbound card price checker, deck builder and trade helper. Light mode only.
+
+What it does: look up any card (rules text, errata, every printing and its price history), build and
+save decks (legality, value, text and image export, share links), and price trades.
 Built in phases — see `CHANGELOG.md` for what exists today and `NEXT.md` for what's queued.
 
 ## Setup
@@ -18,7 +21,7 @@ npm run dev                 # http://localhost:3000
 
 The app runs with **zero API keys**: card data comes from Riftcodex, TCGplayer prices from
 tcgcsv.com and exchange rates from Frankfurter (ECB) — all free. Local (Thailand) prices and manual
-overrides are entered by you. Settings → **Load demo data** builds a separate demo account to explore.
+overrides are entered by you.
 
 ## Scripts
 
@@ -32,7 +35,6 @@ overrides are entered by you. Settings → **Load demo data** builds a separate 
 | `npm run typecheck` / `lint` | TypeScript / ESLint |
 | `npm run sync:cards && npm run sync:prices` | Fill a new database (the Docker image does this on first boot) |
 | `npx tsx scripts/make-icons.ts` | Re-render the PWA PNG icons from `public/icon.svg` |
-| `npx tsx scripts/verify-roundtrip.ts <export.json> <new.db>` | Import an export into a brand-new database and print its dashboard totals |
 
 ## Keeping card data fresh
 
@@ -52,25 +54,20 @@ The catalogue is stored locally and never fetched per page view. Refresh it once
 2. **TCGplayer** — catalogue + prices for category 89 from tcgcsv.com, which refreshes once a day
    around 20:00 UTC (03:00 Bangkok). Schedule the job after that, e.g. `30 4 * * *` in Bangkok time.
 3. **Finishes** — TCGplayer prices Normal and Foil separately. Printings TCGplayer sells only as
-   foil become FOIL variants; printings sold both ways get both. Variants anyone owns are never touched.
+   foil become FOIL variants; printings sold both ways get both.
 4. **Snapshots** — upserted on (printing, source, day), so re-running a day overwrites, never duplicates.
    "Day" is the calendar day in Asia/Bangkok (`src/config/app.ts`).
 
-5. **Sealed** — TCGplayer products with no collector number or rarity (booster packs, displays, cases,
-   bundles) get a daily `SealedPriceSnapshot`, keyed (product, source, day) like card prices.
-
-Prices that match neither a Riftcodex printing nor a sealed product (sets Riftcodex hasn't added yet)
-are counted as "unmatched" and skipped.
+Prices that match no Riftcodex printing (sealed products, sets Riftcodex hasn't added yet) are
+counted as "unmatched" and skipped.
 
 ## Money rules
 
-- Every amount is integer minor units + currency. Purchases keep the currency actually paid; prices
-  keep their source currency. Conversion happens only for display.
-- **Landed cost**: an order's shipping, forwarding, duty and fees are spread over its lines by value
-  (`src/lib/money/landedCost.ts`); any rounding remainder goes to the most expensive item.
-- **Sales** consume purchases FIFO (`src/lib/money/fifo.ts`), using each lot's exact landed total.
+- Every amount is integer minor units + currency. Prices keep their source currency. Conversion
+  happens only for display.
 - **Valuation** = a manual override if you set one, else the chosen source (TCGplayer market, falling
-  back to mid then low; or your latest local report), × the condition multiplier from Settings.
+  back to mid then low; or your latest local report). The trade calculator also applies the condition
+  multiplier from Settings.
 
 ## How card data is modelled
 
@@ -110,45 +107,21 @@ document them in `.env.example`.
   is given, one copy of the first champion matching the Legend is promoted. Unmatched lines are kept
   on the deck to fix.
 - Legality comes only from `src/config/gameRules.ts` (sources cited there). Banned cards: add names to
-  `bannedCardNames`, or enter a ban in News & Alerts (Phase 4).
-- Proxies count toward legality but never as owned, so they appear in cost to complete.
+  `bannedCardNames`, or enter a ban in **Errata & bans**.
+- Deck value prices every copy (proxies included) at the chosen printing; the budget build uses the
+  cheapest priced printing of each card and lists the swaps.
 
-## Rulings, alerts and the watchlist
+## Errata, bans and rotation
 
-- **News & Alerts → Add ruling** records errata, bans, unbans and rotations. Owners and players of the
-  affected cards get one alert each; bans make decks illegal immediately; a rotation ruling sets that
-  set's rotation date (overriding `config/rotation.ts`).
-- **Watch** a printing from its card page. Target alerts fire when the price crosses the target;
-  ±% move alerts at most once a week. Watches are checked by the daily price job and right after you
-  enter a manual or local price.
-- **Meta**: paste tournament lists to see % owned and cost to complete against your collection.
+- **Errata & bans → Add ruling** (`/rulings`) records errata, bans, unbans and rotations. Errata show
+  as an old-vs-new text diff on the card page; bans make decks illegal immediately; a rotation ruling
+  sets that set's rotation date (overriding `config/rotation.ts`).
 
-## Sealed product, pack opening and the binder
+## Trade
 
-- **Sealed** (`/sealed`): link a box or pack to its TCGplayer product for daily prices, or set a manual
-  price (it shows when you set it). Landed cost each = (price × qty + shipping/forwarding/tax) ÷ qty.
-- **Opening** one unit splits its landed cost across the pulls by market value at that moment
-  (`allocatePackCost`, spec Example C): cost basis = value × box cost ÷ pulls value, whole cents with
-  the leftover cents on the most valuable pull, so the lots add up to exactly what the box cost. If
-  nothing is priced yet, the split is by card count. Every pull becomes a lot linked to the opening;
-  "Undo this opening" removes them and puts the box back (only if none of them has been sold).
-- **Set binder** (`/collection/binder`): one slot per printing (normal and foil fill the same slot);
-  "Base set" = standard and promo art, "Every printing" adds alternate, overnumbered and signature.
-  Cost to complete = the cheapest priced printing of each missing slot.
-
-## Trade, reports and your data
-
-- **Trade calculator** (`/trade`) prices both sides with the same price book as card pages and the
-  dashboard (default valuation source, manual override wins), in your display currency, with your
+- **Trade calculator** (`/trade`) prices both sides with the same price book as card pages
+  (default valuation source, manual override wins), in your display currency, with your
   condition multipliers. **Haves & wants** can be shared as a read-only link (`/share/trade/<token>`).
-- **Value report** (`/reports`, `GET /api/reports/value?format=pdf|csv&source=…`) is built by
-  `buildPortfolio()` — the same function the dashboard uses — so its total always equals the dashboard
-  for the same source. The PDF uses IBM Plex (OFL, `@ibm/plex-*`) and shows amounts as `THB 1,234.00`.
-- **Export / import** (Settings → Your data): one JSON file with everything you entered plus the
-  cards, price history and FX rates it depends on. References travel by stable keys (`variantKey`,
-  `Card.key`, `Set.code`), so an export imports into a fresh database — even one that hasn't synced
-  cards — and reproduces the same dashboard totals. Import only goes into an empty collection.
-  Alerts aren't exported (they're regenerated). Lots and sales are also available as CSV.
 - **PWA**: manifest + PNG/maskable icons + a service worker that caches only the static shell and shows
   an offline page; prices are never served from cache. Install from the browser menu on a phone.
 
@@ -158,7 +131,9 @@ document them in `.env.example`.
 - `src/config/rotation.ts` — Standard rotation dates per set (`TODO verify`)
 - `src/config/domains.ts` — domain accent colours (one tokens file)
 - `.interface-design/system.md` — design system decisions
-- `prisma/schema.prisma` — full domain model; money is always integer minor units + currency code
+- `prisma/schema.prisma` — domain model; money is always integer minor units + currency code. Tables for
+  the removed collection, sealed, meta, events, watchlist and alerts screens are still in the schema
+  (unused) so existing databases keep their data.
 
 ## Deploy (get your own link)
 

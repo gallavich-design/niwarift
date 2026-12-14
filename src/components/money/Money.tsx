@@ -2,11 +2,6 @@ import { formatMoney, formatPct } from "@/lib/money/money";
 import { SOURCE_LABEL } from "@/lib/domain/enums";
 import { cn } from "@/lib/ui";
 
-export function MoneyText({ amount, currency, className, compact }: { amount: number | null; currency: string; className?: string; compact?: boolean }) {
-  if (amount == null) return <span className={cn("num text-ink-3", className)}>—</span>;
-  return <span className={cn("num", className)}>{formatMoney(amount, currency, { compact })}</span>;
-}
-
 /** Gain/loss: always arrow + sign + colour, never colour alone (spec §7). */
 export function Delta({
   amount,

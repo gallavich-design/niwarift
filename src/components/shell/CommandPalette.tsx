@@ -2,14 +2,13 @@
 
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Archive, BookOpen, Library, Search } from "lucide-react";
+import { BookOpen, Library, Search } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { DomainStripe } from "@/components/cards/DomainStripe";
 
 interface Results {
   cards: { id: string; name: string; type: string; setCode: string; imageUrl: string | null; domains: string }[];
   sets: { code: string; name: string }[];
-  locations: { id: string; name: string }[];
 }
 
 interface Row {
@@ -22,7 +21,7 @@ interface Row {
   icon?: typeof BookOpen;
 }
 
-const EMPTY: Results = { cards: [], sets: [], locations: [] };
+const EMPTY: Results = { cards: [], sets: [] };
 
 export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
   const router = useRouter();
@@ -90,14 +89,6 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
         meta: s.code,
         icon: Library,
       })),
-      ...results.locations.map((l) => ({
-        key: `l-${l.id}`,
-        href: `/settings#location-${l.id}`,
-        group: "Storage",
-        label: l.name,
-        meta: "Location",
-        icon: Archive,
-      })),
     ],
     [results],
   );
@@ -139,8 +130,8 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                 setActive((a) => Math.max(a - 1, 0));
               } else if (e.key === "Enter") go(rows[active]);
             }}
-            placeholder="Cards, sets, storage locations…"
-            aria-label="Search cards, sets and locations"
+            placeholder="Cards and sets…"
+            aria-label="Search cards and sets"
             aria-activedescendant={rows[active] ? `row-${rows[active].key}` : undefined}
             className="h-12 flex-1 bg-transparent text-[15px] outline-none placeholder:text-ink-4"
             style={{ outline: "none" }}

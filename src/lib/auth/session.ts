@@ -73,7 +73,7 @@ export function openWithoutPassword(env: Record<string, string | undefined> = pr
 
 /** Only allow redirects back into this app after sign-in. */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/dashboard";
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/cards";
 }
 
 /**
