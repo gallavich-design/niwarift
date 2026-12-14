@@ -84,6 +84,15 @@ test("Market shows the top gainers and losers by value changed", async ({ page }
   await expect(page.getByTestId("top-losers").getByRole("listitem").first()).toContainText(c.name);
   expect(await page.getByTestId("top-gainers").getByRole("listitem").count()).toBeLessThanOrEqual(10);
   await expect(page.getByTestId("market-breadth")).toContainText("up");
+  await expect(page.getByTestId("market-total")).toContainText(/\d/);
+
+  // View all opens the full table, keeping the period; a filter narrows the list.
+  await page.getByTestId("top-gainers-more").click();
+  await expect(page).toHaveURL(/\/dashboard\/movers\?.*dir=up/);
+  await expect(page.getByTestId("movers-table").getByRole("row").nth(1)).toContainText(a.name);
+  await page.goto(`/dashboard/movers?dir=down&q=${encodeURIComponent(c.name)}`);
+  await expect(page.getByTestId("movers-table").getByRole("row").nth(1)).toContainText(c.name);
+  await page.goto("/dashboard");
 
   // Only today and a week ago exist: 30 days has no history yet.
   await page.getByRole("link", { name: "30 days" }).click();

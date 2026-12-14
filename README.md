@@ -117,6 +117,13 @@ document them in `.env.example`.
   latest price day with the latest price day at least 1, 7 or 30 days earlier, and ranks the top 10
   risers and fallers by value changed in the display currency (`src/lib/prices/movers.ts`). Printings
   without a price on both days are left out.
+- A **market value** panel at the top sums every printing's current market price (one copy each),
+  with its change over the period, a chart of the total over time, the up/down split and the single
+  biggest gain and loss (`loadMarketIndex` in `src/lib/prices/market.ts`).
+- **Filters** (type, domain, printing such as Overnumbered, finish, rarity, set) apply to the value
+  panel and both lists; they live in the URL.
+- **View all** opens `/dashboard/movers`: the full ranked table of gainers or losers, sortable by
+  value or %, with the same filters plus a name search, 50 rows per page.
 
 ## Errata, bans and rotation
 

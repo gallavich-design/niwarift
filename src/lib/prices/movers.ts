@@ -47,15 +47,61 @@ export function marketMoves(from: Map<string, DayPrice>, to: Map<string, DayPric
 
 /** Top `n` risers and fallers by value changed; ties go to the bigger % move. */
 export function topMovers(moves: MarketMove[], n = 10) {
-  const gainers = moves
-    .filter((m) => m.changeAmount > 0)
-    .sort((a, b) => b.changeAmount - a.changeAmount || b.changePct - a.changePct)
-    .slice(0, n);
-  const losers = moves
-    .filter((m) => m.changeAmount < 0)
-    .sort((a, b) => a.changeAmount - b.changeAmount || a.changePct - b.changePct)
-    .slice(0, n);
   const up = moves.filter((m) => m.changeAmount > 0).length;
   const down = moves.filter((m) => m.changeAmount < 0).length;
-  return { gainers, losers, up, down, flat: moves.length - up - down };
+  return { gainers: rankMoves(moves, "up").slice(0, n), losers: rankMoves(moves, "down").slice(0, n), up, down, flat: moves.length - up - down };
+}
+
+// ───────────────────────────── filters & full list ─────────────────────────────
+
+/** What a printing looks like, for filtering movers. */
+export interface MoverInfo {
+  id: string;
+  cardId: string;
+  name: string;
+  type: string; // Unit | Spell | Gear | Legend | Battlefield | Rune …
+  domains: string[];
+  setCode: string;
+  number: number | null;
+  art: string; // STANDARD | ALTERNATE | OVERNUMBERED | SIGNATURE | PROMO | METAL
+  finish: string; // NORMAL | FOIL
+  rarity: string | null;
+  imageUrl: string | null;
+  landscape: boolean;
+}
+
+export const FILTER_KEYS = ["set", "type", "domain", "art", "finish", "rarity", "q"] as const;
+export type MarketFilters = Partial<Record<(typeof FILTER_KEYS)[number], string>>;
+
+/** Picks the filter values out of a page's search params (blank values dropped). */
+export function parseFilters(sp: Record<string, string | string[] | undefined>): MarketFilters {
+  const f: MarketFilters = {};
+  for (const k of FILTER_KEYS) {
+    const v = sp[k];
+    const s = (Array.isArray(v) ? v[0] : v)?.trim();
+    if (s) f[k] = s;
+  }
+  return f;
+}
+
+export function matchesFilters(v: MoverInfo, f: MarketFilters): boolean {
+  if (f.set && v.setCode !== f.set) return false;
+  if (f.type && v.type !== f.type) return false;
+  if (f.domain && !v.domains.includes(f.domain)) return false;
+  if (f.art && v.art !== f.art) return false;
+  if (f.finish && v.finish !== f.finish) return false;
+  if (f.rarity && v.rarity !== f.rarity) return false;
+  if (f.q && !v.name.toLowerCase().includes(f.q.toLowerCase())) return false;
+  return true;
+}
+
+export type Direction = "up" | "down";
+export type SortBy = "amount" | "pct";
+
+/** Every riser (or faller), biggest first — by value changed, or by % changed. */
+export function rankMoves(moves: MarketMove[], dir: Direction, sort: SortBy = "amount"): MarketMove[] {
+  const s = dir === "up" ? 1 : -1;
+  const key = (m: MarketMove) => (sort === "pct" ? m.changePct : m.changeAmount);
+  const tie = (m: MarketMove) => (sort === "pct" ? m.changeAmount : m.changePct);
+  return moves.filter((m) => s * m.changeAmount > 0).sort((a, b) => s * (key(b) - key(a)) || s * (tie(b) - tie(a)));
 }
