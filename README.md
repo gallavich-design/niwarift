@@ -130,6 +130,11 @@ document them in `.env.example`.
 - **Errata & bans → Add ruling** (`/rulings`) records errata, bans, unbans and rotations. Errata show
   as an old-vs-new text diff on the card page; bans make decks illegal immediately; a rotation ruling
   sets that set's rotation date (overriding `config/rotation.ts`).
+- **Official bans** are built in (`src/config/banList.ts`, Riot's Standard ban list with effective
+  dates) and make decks illegal on their effective day, on the Decks list, deck page, share page and
+  deck image. A BAN or UNBAN ruling entered under Errata & bans is merged with that list by date, so
+  you can add a new ban before the list is updated, or lift one. Card names match loosely (case,
+  apostrophes, "," vs "-").
 
 ## Trade
 

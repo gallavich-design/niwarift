@@ -96,6 +96,9 @@ describe("legality validator (driven by gameRules.ts)", () => {
   it("BANNED: a banned card is flagged and clears when unbanned", () => {
     expect(check(legalDeck(), ["Card M1"]).issues.find((i) => i.rule === "BANNED")?.message).toBe("Card M1 is banned.");
     expect(rulesOf(legalDeck(), [])).not.toContain("BANNED");
+    // Names match loosely: case and punctuation don't matter.
+    expect(rulesOf(legalDeck(), ["card m1"])).toContain("BANNED");
+    expect(rulesOf(legalDeck(), ["Card - M1"])).toContain("BANNED");
   });
 
   it("colorless cards fit any identity", () => {

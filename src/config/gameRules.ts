@@ -54,8 +54,8 @@ export const GAME_RULES = {
   domainIdentity: { alwaysAllowed: ["Colorless"] },
 
   /**
-   * Banned cards by exact card name. Rulings entered in Phase 4 (News & Alerts) add to this at runtime.
-   * TODO verify: populate from Riot's official ban list if one is in effect.
+   * Extra banned card names. Riot's official list lives in config/banList.ts, and rulings entered under
+   * Errata & bans add to it (or lift a ban) at runtime. Names match loosely (see banKey).
    */
   bannedCardNames: [] as string[],
 } as const;

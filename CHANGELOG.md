@@ -1,5 +1,15 @@
 # Changelog
 
+## 2026-12-14 — Official ban list built in
+
+No schema changes.
+
+- Decks with cards on Riot's official Standard ban list now show as illegal (Decks list, deck page, shared deck, deck image), with "<card> is banned." for each. Previously only bans entered by hand under Errata & bans counted, so these decks showed "Legal".
+- The list (`src/config/banList.ts`) has the waves of 31 Mar, 24 Jul, 18 Sep and 23 Nov 2026, cards and battlefields, each from its effective day.
+- Bans and unbans entered under Errata & bans still work and are merged with the official list by date.
+- Card names match loosely (case, apostrophes, "," vs "-"), so a small spelling difference in the card data doesn't hide a ban.
+- The card page's "Banned" label uses the same list.
+
 ## 2026-12-14 — Market: value panel, filters and full movers table
 
 No schema changes.

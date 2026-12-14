@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
+import { isBanned, loadBannedNames } from "@/lib/decks/data";
 import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
 import { addDays, dayKey } from "@/config/app";
 import { CardArt, DomainChip, Ticker } from "@/components/cards/bits";
@@ -55,7 +56,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   );
   const variantIds = variants.map((x) => x.id);
 
-  const [snaps, localReports, manual, myDecks, usedIn, rulings] = await Promise.all([
+  const [snaps, localReports, manual, myDecks, usedIn, rulings, bannedNames] = await Promise.all([
     db.priceSnapshot.findMany({ where: { variantId: { in: variantIds } }, orderBy: { day: "asc" } }),
     db.localPriceReport.findMany({ where: { userId, variantId: { in: variantIds } }, orderBy: [{ seenOn: "asc" }, { createdAt: "asc" }] }),
     db.manualPrice.findMany({ where: { userId, variantId: { in: variantIds } } }),
@@ -65,7 +66,9 @@ export default async function CardPage({ params, searchParams }: { params: Promi
       where: { OR: [{ cards: { some: { cardId: card.id } } }, { type: "ROTATION", setCode: card.set.code }] },
       orderBy: [{ effectiveOn: "desc" }, { createdAt: "desc" }],
     }),
+    loadBannedNames(db),
   ]);
+  const banned = isBanned(card.name, bannedNames);
 
   // Default to the base art.
   const selected =
@@ -160,14 +163,14 @@ export default async function CardPage({ params, searchParams }: { params: Promi
             </span>
           </div>
           <h1 className="mt-2 text-[28px] leading-tight font-semibold tracking-[-0.015em] md:text-[32px]">{card.name}</h1>
-          {(rotatesOn || rulings.some((r) => r.type === "BAN")) && (
+          {(rotatesOn || banned) && (
             <p className="mt-2 flex flex-wrap gap-2 text-xs">
               {rotatesOn && (
                 <span className={cn("rounded-full px-2.5 py-1", rotatesOn <= today ? "bg-loss-tint text-loss" : "bg-inset text-ink-2")} data-testid="rotation-chip">
                   {card.set.code} {rotationLabel(today, rotatesOn)}
                 </span>
               )}
-              {banState(rulings) === "BAN" && <span className="rounded-full bg-loss-tint px-2.5 py-1 font-medium text-loss">✕ Banned</span>}
+              {banned && <span className="rounded-full bg-loss-tint px-2.5 py-1 font-medium text-loss" data-testid="banned-chip">✕ Banned</span>}
             </p>
           )}
           <p className="mt-1 text-ink-2">{typeLine}</p>
@@ -476,10 +479,4 @@ function PriceHeadline({
       <SourceStamp source="TCGPLAYER" asOf={last!.capturedAt} className="mt-1 block" />
     </div>
   );
-}
-
-function banState(rulings: { type: string; effectiveOn: Date }[]): "BAN" | "UNBAN" | null {
-  const today = dayKey(); // calendar days, not instants
-  const last = rulings.filter((r) => (r.type === "BAN" || r.type === "UNBAN") && dayKey(r.effectiveOn) <= today).sort((a, b) => b.effectiveOn.getTime() - a.effectiveOn.getTime())[0];
-  return (last?.type as "BAN" | "UNBAN") ?? null;
 }

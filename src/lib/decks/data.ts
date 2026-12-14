@@ -1,6 +1,7 @@
-// Loads what the deck editor needs: card facts, per-printing prices, and how many copies you own.
+// Loads what the deck editor needs: card facts, per-printing prices and the current ban list.
 
 import type { PrismaClient } from "@prisma/client";
+import { banKey, OFFICIAL_BANS } from "@/config/banList";
 import { pipeSplit } from "@/lib/catalog/grouping";
 import { ART_LABEL, type VariantArt } from "@/lib/domain/enums";
 import { convert, type FxTable } from "@/lib/money/money";
@@ -127,19 +128,51 @@ export async function loadPrintingArt(db: PrismaClient, variantIds: string[]): P
 }
 
 /** Banned card names right now (Phase 4 rulings feed). The config list is merged in by the validator. */
+/**
+ * Card names banned today: Riot's official list (config/banList.ts) merged by date with the BAN and
+ * UNBAN rulings entered under Errata & bans. For the same card on the same day, an entered ruling wins.
+ */
 export async function loadBannedNames(db: PrismaClient): Promise<string[]> {
   // Compare calendar days (Asia/Bangkok), not instants: a ban "on 26 Oct" applies all of 26 Oct.
   const today = dayKey();
-  const events = (
+  const entered = (
     await db.rulingEvent.findMany({
       where: { type: { in: ["BAN", "UNBAN"] } },
       orderBy: [{ effectiveOn: "asc" }, { createdAt: "asc" }],
       include: { cards: { include: { card: { select: { name: true } } } } },
     })
-  ).filter((e) => dayKey(e.effectiveOn) <= today);
-  const state = new Map<string, boolean>();
-  for (const e of events) for (const c of e.cards) state.set(c.card.name, e.type === "BAN");
-  return [...state.entries()].filter(([, b]) => b).map(([n]) => n);
+  ).flatMap((e) => e.cards.map((c) => ({ day: dayKey(e.effectiveOn), name: c.card.name, ban: e.type === "BAN" })));
+  return currentBans(OFFICIAL_BANS, entered, today);
+}
+
+export interface BanEvent {
+  day: string; // YYYY-MM-DD
+  name: string;
+  ban: boolean; // false = unban
+}
+
+/**
+ * Names banned on `today`. Official bans and entered rulings are replayed in date order; on the same
+ * day an entered ruling comes after the official list, so it can override it. `entered` must already
+ * be in the order the rulings were made.
+ */
+export function currentBans(official: { name: string; effectiveOn: string }[], entered: BanEvent[], today: string): string[] {
+  const events = [
+    ...official.map((b, i) => ({ day: b.effectiveOn, name: b.name, ban: true, order: 0, i })),
+    ...entered.map((e, i) => ({ ...e, order: 1, i })),
+  ]
+    .filter((e) => e.day <= today)
+    .sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order || a.i - b.i);
+  const state = new Map<string, { name: string; ban: boolean }>();
+  for (const e of events) state.set(banKey(e.name), { name: e.name, ban: e.ban });
+  return [...state.values()].filter((s) => s.ban).map((s) => s.name);
+}
+
+/** Whether a card is banned today, given loadBannedNames' result. */
+export function isBanned(name: string, bannedNames: Iterable<string>): boolean {
+  const k = banKey(name);
+  for (const n of bannedNames) if (banKey(n) === k) return true;
+  return false;
 }
 
 export function toSnapshot(lines: DeckLine[], names: Map<string, string>): SnapshotLine[] {
