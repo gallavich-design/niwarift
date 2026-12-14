@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { compareDay, marketMoves, topMovers, type DayPrice } from "./movers";
+import { compareDay, marketMoves, matchesFilters, parseFilters, rankMoves, topMovers, type DayPrice, type MoverInfo } from "./movers";
 
 const fx = { USD: 1_000_000, THB: 33_000_000 };
 const usd = (amount: number): DayPrice => ({ amount, currency: "USD" });
@@ -64,5 +64,33 @@ describe("market movers", () => {
 
   it("skips prices with no exchange rate", () => {
     expect(marketMoves(new Map([["a", usd(100)]]), new Map([["a", usd(200)]]), fx, "EUR")).toEqual([]);
+  });
+});
+
+describe("filters and the full list", () => {
+  const info = (over: Partial<MoverInfo>): MoverInfo => ({ id: "x", cardId: "c", name: "Jinx, Loose Cannon", type: "Unit", domains: ["Fury", "Chaos"], setCode: "OGN", number: 1, art: "STANDARD", finish: "NORMAL", rarity: "Rare", imageUrl: null, landscape: false, ...over });
+
+  it("matches every filter given, and nothing filters when none are", () => {
+    const v = info({ art: "OVERNUMBERED", finish: "FOIL" });
+    expect(matchesFilters(v, {})).toBe(true);
+    expect(matchesFilters(v, { art: "OVERNUMBERED", type: "Unit", domain: "Chaos", set: "OGN", finish: "FOIL", rarity: "Rare" })).toBe(true);
+    expect(matchesFilters(v, { art: "STANDARD" })).toBe(false);
+    expect(matchesFilters(v, { domain: "Calm" })).toBe(false);
+    expect(matchesFilters(v, { type: "Spell" })).toBe(false);
+    expect(matchesFilters(v, { q: "loose" })).toBe(true);
+    expect(matchesFilters(v, { q: "viktor" })).toBe(false);
+  });
+
+  it("reads filters from search params, ignoring blanks and other keys", () => {
+    expect(parseFilters({ art: "OVERNUMBERED", type: "", period: "7d", domain: ["Fury", "Calm"], q: "  jinx " })).toEqual({ art: "OVERNUMBERED", domain: "Fury", q: "jinx" });
+  });
+
+  it("ranks every riser or faller, by amount or by percent", () => {
+    const m = (id: string, from: number, to: number) => ({ variantId: id, from, to, changeAmount: to - from, changePct: ((to - from) / from) * 100 });
+    const moves = [m("big", 10_000, 12_000), m("pct", 100, 400), m("small", 1_000, 1_100), m("down1", 5_000, 1_000), m("down2", 200, 20), m("flat", 50, 50)];
+    expect(rankMoves(moves, "up").map((x) => x.variantId)).toEqual(["big", "pct", "small"]);
+    expect(rankMoves(moves, "up", "pct").map((x) => x.variantId)).toEqual(["pct", "big", "small"]);
+    expect(rankMoves(moves, "down").map((x) => x.variantId)).toEqual(["down1", "down2"]);
+    expect(rankMoves(moves, "down", "pct").map((x) => x.variantId)).toEqual(["down2", "down1"]);
   });
 });

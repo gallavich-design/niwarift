@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-14 — Market: value panel, filters and full movers table
+
+No schema changes.
+
+- **Market value panel** (bento layout) at the top of Market: the total value of every printing (one copy each, TCGplayer market), its change over the selected period, a chart of the total over time like the card page, the up/down split, and the biggest gain and biggest loss.
+- **Filters** on Market: type, domain, printing (e.g. Overnumbered), finish, rarity and set. They apply to the value panel and both top-10 lists.
+- **View all** under each list opens a full table of gainers or losers (`/dashboard/movers`) with the same filters, a name search, sort by value or %, and 50 rows per page.
+
 ## 2026-12-14 — Market dashboard: top 10 gainers and losers
 
 Schema: one new index on PriceSnapshot (source, day) — migration `price_snapshot_source_day_index`. Additive only.
