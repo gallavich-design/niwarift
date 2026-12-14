@@ -2,6 +2,7 @@
 // actionable message so a person can see exactly what to change.
 
 import { GAME_RULES, type GameRules } from "@/config/gameRules";
+import { banKey } from "@/config/banList";
 import { defaultSection, isChampionUnit, isSignature, SECTION_LABEL, type DeckCardInfo, type DeckLine, type Section } from "./types";
 
 export type RuleId =
@@ -160,13 +161,13 @@ export function validateDeck(lines: DeckLine[], info: Map<string, DeckCardInfo>,
   }
 
   // ── Banned / format ──
-  const banned = new Set([...R.bannedCardNames, ...(opts.bannedNames ?? [])]);
+  const banned = new Set([...R.bannedCardNames, ...(opts.bannedNames ?? [])].map(banKey));
   const seen = new Set<string>();
   for (const l of active) {
     const c = card(l);
     if (seen.has(c.cardId)) continue;
     seen.add(c.cardId);
-    if (banned.has(c.name)) issues.push({ rule: "BANNED", message: `${c.name} is banned.`, cardIds: [c.cardId] });
+    if (banned.has(banKey(c.name))) issues.push({ rule: "BANNED", message: `${c.name} is banned.`, cardIds: [c.cardId] });
     if (!c.standardLegal) issues.push({ rule: "FORMAT", message: `${c.name} isn't from a Standard-legal set.`, cardIds: [c.cardId] });
     else if (c.rotatesOn && c.rotatesOn <= opts.today) issues.push({ rule: "FORMAT", message: `${c.name} rotated out of Standard on ${c.rotatesOn}.`, cardIds: [c.cardId] });
   }
