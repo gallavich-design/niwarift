@@ -2,7 +2,7 @@
 
 A Riftbound card price checker, deck builder and trade helper. Light mode only.
 
-What it does: look up any card (rules text, errata, every printing and its price history), build and
+What it does: see the market's top 10 gainers and losers, look up any card (rules text, errata, every printing and its price history), build and
 save decks (legality, value, text and image export, share links), and price trades.
 Built in phases — see `CHANGELOG.md` for what exists today and `NEXT.md` for what's queued.
 
@@ -110,6 +110,13 @@ document them in `.env.example`.
   `bannedCardNames`, or enter a ban in **Errata & bans**.
 - Deck value prices every copy (proxies included) at the chosen printing; the budget build uses the
   cheapest priced printing of each card and lists the swaps.
+
+## Market
+
+- **Market** (`/dashboard`, the home screen) compares each printing's TCGplayer market price on the
+  latest price day with the latest price day at least 1, 7 or 30 days earlier, and ranks the top 10
+  risers and fallers by value changed in the display currency (`src/lib/prices/movers.ts`). Printings
+  without a price on both days are left out.
 
 ## Errata, bans and rotation
 

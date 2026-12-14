@@ -14,7 +14,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
-  const PRIMARY = ["/cards", "/decks", "/trade", "/rulings"];
+  const PRIMARY = ["/dashboard", "/cards", "/decks", "/trade"];
   const primary = PRIMARY.map((h) => NAV.find((n) => n.href === h)).filter((n): n is (typeof NAV)[number] => !!n);
   const secondary = NAV.filter((n) => !PRIMARY.includes(n.href));
   const [moreOpen, setMoreOpen] = useState(false);

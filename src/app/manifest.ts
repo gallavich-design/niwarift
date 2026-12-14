@@ -7,7 +7,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Rift Ledger",
     short_name: "Rift Ledger",
     description: "Riftbound card prices, decks and trades",
-    start_url: "/cards",
+    start_url: "/dashboard",
     scope: "/",
     display: "standalone",
     orientation: "portrait",

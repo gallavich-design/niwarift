@@ -8,7 +8,7 @@ export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  if (!authConfig().password) redirect("/cards"); // no password set → local, open install
+  if (!authConfig().password) redirect("/dashboard"); // no password set → local, open install
   return (
     <div className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[360px]">

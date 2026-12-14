@@ -100,7 +100,7 @@ test.describe("phone width", () => {
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);
     }
     await page.getByRole("button", { name: "More" }).click();
-    await expect(page.locator("#more-menu").getByRole("link", { name: "Settings" })).toBeVisible();
-    for (const label of ["Cards", "Decks", "Trade", "Errata"]) await expect(page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: label, exact: true })).toBeVisible();
+    for (const label of ["Errata & bans", "Settings"]) await expect(page.locator("#more-menu").getByRole("link", { name: label })).toBeVisible();
+    for (const label of ["Market", "Cards", "Decks", "Trade"]) await expect(page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name: label, exact: true })).toBeVisible();
   });
 });

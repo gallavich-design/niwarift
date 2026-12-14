@@ -2,6 +2,7 @@
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { expect, test } from "@playwright/test";
+import { addDays } from "./helpers";
 import { PrismaClient } from "@prisma/client";
 
 test.describe.configure({ mode: "serial" });
@@ -60,4 +61,32 @@ test("every price shows its source and when it was updated", async ({ page }) =>
   const [a] = await pricedVariants(1);
   await page.goto(`/cards/${a.cardId}?v=${a.variantId}`);
   await expect(page.getByTestId("src-tcgplayer")).toContainText(/TCGplayer market · \d{1,2} \w{3}, \d{2}:\d{2}/);
+});
+
+test("Market shows the top gainers and losers by value changed", async ({ page }) => {
+  // Fixture: prices from 7 days ago, two printings moved up and two down by different amounts.
+  const [a, b, c, d] = await pricedVariants(4);
+  const weekAgo = addDays(today, -7);
+  const now = async (id: string) => (await db.priceSnapshot.findFirstOrThrow({ where: { variantId: id, source: "TCGPLAYER", day: today } })).market!;
+  const set = async (id: string, market: number) =>
+    db.priceSnapshot.upsert({
+      where: { variantId_source_day: { variantId: id, source: "TCGPLAYER", day: weekAgo } },
+      update: { market },
+      create: { variantId: id, source: "TCGPLAYER", day: weekAgo, market, currency: "USD" },
+    });
+  await set(a.variantId, (await now(a.variantId)) - 50_000); // +$500: biggest gain
+  await set(b.variantId, Math.max(1, (await now(b.variantId)) - 40_000));
+  await set(c.variantId, (await now(c.variantId)) + 60_000); // −$600: biggest loss
+  await set(d.variantId, (await now(d.variantId)) + 45_000);
+
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("top-gainers").getByRole("listitem").first()).toContainText(a.name);
+  await expect(page.getByTestId("top-losers").getByRole("listitem").first()).toContainText(c.name);
+  expect(await page.getByTestId("top-gainers").getByRole("listitem").count()).toBeLessThanOrEqual(10);
+  await expect(page.getByTestId("market-breadth")).toContainText("up");
+
+  // Only today and a week ago exist: 30 days has no history yet.
+  await page.getByRole("link", { name: "30 days" }).click();
+  await expect(page).toHaveURL(/period=30d/);
+  await expect(page.locator("main")).toContainText("Not enough price history for 30 days");
 });

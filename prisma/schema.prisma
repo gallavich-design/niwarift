@@ -179,6 +179,7 @@ model PriceSnapshot {
   capturedAt DateTime    @default(now())
 
   @@unique([variantId, source, day])
+  @@index([source, day]) // market movers read one whole day of one source
 }
 
 model LocalPriceReport {
