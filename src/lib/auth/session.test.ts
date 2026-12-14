@@ -33,10 +33,10 @@ describe("sign-in session", () => {
 
   it("only redirects within the app after sign-in", () => {
     expect(safeNext("/decks/1?x=2")).toBe("/decks/1?x=2");
-    expect(safeNext("//evil.example")).toBe("/cards");
-    expect(safeNext("https://evil.example")).toBe("/cards");
-    expect(safeNext("/login")).toBe("/cards");
-    expect(safeNext(null)).toBe("/cards");
+    expect(safeNext("//evil.example")).toBe("/dashboard");
+    expect(safeNext("https://evil.example")).toBe("/dashboard");
+    expect(safeNext("/login")).toBe("/dashboard");
+    expect(safeNext(null)).toBe("/dashboard");
   });
 
   it("compares strings in full", () => {

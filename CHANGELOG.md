@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-14 — Market dashboard: top 10 gainers and losers
+
+Schema: one new index on PriceSnapshot (source, day) — migration `price_snapshot_source_day_index`. Additive only.
+
+- New **Market** screen (`/dashboard`, first in the sidebar and the bottom bar; the app now opens here). It compares every printing's TCGplayer market price today with 1 day, 7 days (default) or 30 days ago and lists the **top 10 gainers** and **top 10 losers** ranked by value changed in your display currency, with the % change and old → new price. Each row opens the card page on that printing.
+- Shows how many printings went up, down or stayed the same. If there isn't enough price history yet for a period, it says so; the daily price job adds a day each run.
+
 ## 2026-12-14 — Slimmed down: prices, decks, trade and errata only
 
 No schema changes. Existing data is left in the database; the screens that used it are gone.
