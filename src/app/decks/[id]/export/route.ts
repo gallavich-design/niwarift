@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
-import { getFx, getSettings } from "@/lib/prices/data";
+import { getFx, getSettings, NOBODY } from "@/lib/prices/data";
 import { loadDeckPricing } from "@/lib/decks/data";
 import { toCsv, toText, type ExportLine } from "@/lib/decks/exportList";
 import { formatMoney } from "@/lib/money/money";
@@ -15,7 +15,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const share = url.searchParams.get("share");
   const userId = await getCurrentUserId();
   const deck = await db.deck.findFirst({
-    where: share ? { id, shareToken: share } : { id, userId },
+    where: share ? { id, shareToken: share } : { id, userId: userId ?? NOBODY },
     include: { cards: { include: { card: { select: { name: true } }, preferredVariant: { include: { set: { select: { code: true } } } } } } },
   });
   if (!deck) return NextResponse.json({ error: "not found" }, { status: 404 });

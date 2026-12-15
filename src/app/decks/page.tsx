@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Check, X } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { requireUser } from "@/lib/currentUser";
 import { dayKey } from "@/config/app";
 import { getFx, getSettings } from "@/lib/prices/data";
 import { deckLinesFromRows, loadBannedNames, loadDeckCards, loadDeckPricing } from "@/lib/decks/data";
@@ -21,7 +21,7 @@ export const dynamic = "force-dynamic";
 export const metadata = { title: "Decks" };
 
 export default async function DecksPage() {
-  const userId = await getCurrentUserId();
+  const { id: userId } = await requireUser("/decks");
   const decks = await db.deck.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, include: { cards: { include: { preferredVariant: { select: { imageUrl: true } } } }, matches: { select: { opponentLegend: true, result: true } } } });
   const settings = await getSettings(db, userId);
   const fx = await getFx(db, settings.fxOverrides);

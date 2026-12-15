@@ -174,8 +174,8 @@ serverless hosts have no persistent disk — they'd need the Postgres route belo
 
 | Variable | What |
 | --- | --- |
-| `APP_PASSWORD` | The password you'll sign in with. Without it a production server refuses to serve pages. |
-| `AUTH_SECRET` | Long random string that signs sessions (`openssl rand -base64 32`). |
+| `AUTH_SECRET` | Long random string that signs log-in sessions (`openssl rand -base64 32`). The server won't start without it (or `APP_PASSWORD`). |
+| `APP_PASSWORD` | Optional. Only used to claim the data from before accounts existed (Settings → Existing data). |
 | `CRON_SECRET` | Long random string the daily sync must send as `Authorization: Bearer …`. |
 | `DATABASE_URL` | Set by the Docker image to `file:/data/rift-ledger.db` — keep `/data` on a volume. |
 
@@ -189,7 +189,7 @@ fly deploy
 ```
 
 Your link is `https://<app-name>.fly.dev`. On first boot the server syncs the card catalogue and
-today's prices in the background (about a minute); sign in meanwhile.
+today's prices in the background (about a minute). Create an account meanwhile.
 
 **Fly.io from GitHub (no command line)**: `.github/workflows/deploy-fly.yml` deploys on every push to
 `main`. In the repo's Settings → Secrets and variables → Actions add secrets `FLY_API_TOKEN` (from
@@ -212,9 +212,13 @@ Secure when the proxy sends `X-Forwarded-Proto: https`.
 Push the repo to GitHub and add repository secrets `APP_URL` and `CRON_SECRET`. Any other scheduler
 that can send the Bearer header works too.
 
-**Sign-in model (v1)**: one owner password. Sessions last 30 days; changing `APP_PASSWORD` (or
-`AUTH_SECRET`) signs every device out. Share links (`/share/…`) stay public. `npm run dev` never asks
-for a password; a production server without one only runs with `RIFT_LEDGER_OPEN=1` (trusted machine only).
+**Accounts**: anyone can create an account with an email and password. Without one, Market, Cards,
+Errata & bans, Tournaments and the trade calculator are open; decks, trade lists and settings need an
+account. Sessions last 30 days; "Log out on every device" or a password change signs other devices out,
+and changing `AUTH_SECRET` signs everyone out. Share links (`/share/…`) stay public.
+
+The **admin** is the account that claimed the pre-accounts data (Settings → Existing data, using the
+old `APP_PASSWORD`). Only the admin sees Sync now and exchange-rate overrides, and can delete errata.
 
 ## Deploying on Postgres
 

@@ -19,6 +19,11 @@ export const ART_LABEL: Record<VariantArt, string> = {
 };
 
 export const PRICE_SOURCES = ["TCGPLAYER", "LOCAL", "CARDMARKET", "MANUAL"] as const;
+
+/** A manual price's dated history is private to its owner, so it is stored under a per-user source. */
+export function manualSource(userId: string): string {
+  return `MANUAL:${userId}`;
+}
 export type PriceSource = (typeof PRICE_SOURCES)[number];
 
 export const CURRENCIES = ["THB", "USD", "EUR"] as const;

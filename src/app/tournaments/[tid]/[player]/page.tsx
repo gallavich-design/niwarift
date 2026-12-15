@@ -16,6 +16,7 @@ import { PageHeader } from "@/components/ui/PageHeader";
 import { fmtDate, recordOf, SourceCredit, TournamentNotice } from "@/components/tournaments/bits";
 import { cn } from "@/lib/ui";
 import { ImportButton } from "./ImportButton";
+import { LoginPrompt } from "@/components/auth/LoginPrompt";
 import { TournamentCardRow } from "./CardRow";
 
 export const dynamic = "force-dynamic";
@@ -100,7 +101,7 @@ export default async function TournamentDeckPage({ params }: Params) {
             {ev.name}, <span className="num">{fmtDate(ev.start)}</span>
           </>
         }
-        actions={<ImportButton eventId={ev.id} playerId={player} />}
+        actions={userId ? <ImportButton eventId={ev.id} playerId={player} /> : <LoginPrompt next={`/tournaments/${ev.id}/${player}`}>Log in to import</LoginPrompt>}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">

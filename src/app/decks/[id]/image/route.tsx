@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
+import { NOBODY } from "@/lib/prices/data";
 import { dayKey } from "@/config/app";
 import { deckLinesFromRows, loadBannedNames, loadDeckCards } from "@/lib/decks/data";
 import { validateDeck } from "@/lib/decks/validate";
@@ -20,7 +21,7 @@ export async function GET(req: Request, { params }: { params: Promise<{ id: stri
   const { id } = await params;
   const userId = await getCurrentUserId();
   const deck = await db.deck.findFirst({
-    where: { id, userId },
+    where: { id, userId: userId ?? NOBODY },
     include: { cards: { include: { card: true, preferredVariant: { select: { imageUrl: true } } } } },
   });
   if (!deck) return NextResponse.json({ error: "not found" }, { status: 404 });

@@ -1,9 +1,8 @@
 #!/bin/sh
 # Production start: apply migrations (never resets data), fill the catalogue on first boot, serve.
 set -e
-if [ -z "$APP_PASSWORD" ] && [ "$RIFT_LEDGER_OPEN" != "1" ]; then
-  echo "APP_PASSWORD is not set. Set it (and AUTH_SECRET, CRON_SECRET) before exposing Niwarift." >&2
-  echo "For a trusted local machine only, RIFT_LEDGER_OPEN=1 runs without a password." >&2
+if [ -z "$AUTH_SECRET" ] && [ -z "$APP_PASSWORD" ]; then
+  echo "AUTH_SECRET is not set. Set it (a long random string) so log-in sessions can be signed." >&2
   exit 1
 fi
 npx prisma migrate deploy

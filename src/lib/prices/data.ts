@@ -3,6 +3,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { dayKey } from "@/config/app";
 import type { FxTable } from "@/lib/money/money";
+import { manualSource } from "@/lib/domain/enums";
 
 export interface PriceQuote {
   amount: number; // minor units, source currency
@@ -46,14 +47,25 @@ function parseJson<T>(s: string, fallback: T): T {
   }
 }
 
-export async function getSettings(db: PrismaClient, userId: string): Promise<UserSettings> {
-  // Read first (page loads shouldn't write); create the row only if it's missing.
-  const s = (await db.settings.findUnique({ where: { userId } })) ?? (await db.settings.upsert({ where: { userId }, update: {}, create: { userId } }));
+/** Matches no user: lets user-owned queries run (and find nothing) for visitors who aren't logged in. */
+export const NOBODY = "~nobody";
+
+const DEFAULT_MULTIPLIERS = { NM: 100, LP: 85, MP: 70, HP: 50, DMG: 30 };
+
+/** Exchange-rate overrides are set by the admin and apply to everyone. */
+async function adminFxOverrides(db: PrismaClient): Promise<Record<string, number>> {
+  const s = await db.settings.findFirst({ where: { user: { isAdmin: true } }, select: { fxOverrides: true } });
+  return s ? parseJson(s.fxOverrides, {}) : {};
+}
+
+/** A user's display settings; a visitor (null) gets the defaults. Page loads never write. */
+export async function getSettings(db: PrismaClient, userId: string | null): Promise<UserSettings> {
+  const [s, fxOverrides] = await Promise.all([userId ? db.settings.findUnique({ where: { userId } }) : null, adminFxOverrides(db)]);
   return {
-    displayCurrency: s.displayCurrency,
-    defaultValuationSource: s.defaultValuationSource,
-    fxOverrides: parseJson(s.fxOverrides, {}),
-    conditionMultipliers: parseJson(s.conditionMultipliers, { NM: 100, LP: 85, MP: 70, HP: 50, DMG: 30 }),
+    displayCurrency: s?.displayCurrency ?? "THB",
+    defaultValuationSource: s?.defaultValuationSource ?? "TCGPLAYER",
+    fxOverrides,
+    conditionMultipliers: s ? parseJson(s.conditionMultipliers, DEFAULT_MULTIPLIERS) : DEFAULT_MULTIPLIERS,
   };
 }
 
@@ -85,7 +97,7 @@ export async function getFx(db: PrismaClient, overrides: Record<string, number>,
 /** Current price per variant for a source. A manual override always wins. */
 export async function getPriceBook(
   db: PrismaClient,
-  userId: string,
+  userId: string | null,
   variantIds: string[],
   source: string,
   asOfDay: string = dayKey(),
@@ -95,7 +107,7 @@ export async function getPriceBook(
 
   if (source === "LOCAL") {
     const reports = await db.localPriceReport.findMany({
-      where: { userId, variantId: { in: variantIds } },
+      where: { userId: userId ?? NOBODY, variantId: { in: variantIds } },
       orderBy: [{ seenOn: "desc" }, { createdAt: "desc" }],
     });
     for (const r of reports) {
@@ -123,7 +135,7 @@ export async function getPriceBook(
     }
   }
 
-  const manual = await db.manualPrice.findMany({ where: { userId, variantId: { in: variantIds } } });
+  const manual = await db.manualPrice.findMany({ where: { userId: userId ?? NOBODY, variantId: { in: variantIds } } });
   for (const m of manual) {
     book.set(m.variantId, { amount: m.price, currency: m.currency, source: "MANUAL", asOf: m.updatedAt, day: dayKey(m.updatedAt), detail: m.note ?? undefined });
   }
@@ -133,7 +145,7 @@ export async function getPriceBook(
 /** Day-by-day price history per variant for one source (manual overrides replace the series). */
 export async function getPriceSeries(
   db: PrismaClient,
-  userId: string,
+  userId: string | null,
   variantIds: string[],
   source: string,
   fromDay?: string,
@@ -149,13 +161,13 @@ export async function getPriceSeries(
   };
 
   const manualIds = new Set(
-    (await db.manualPrice.findMany({ where: { userId, variantId: { in: variantIds } }, select: { variantId: true } })).map((m) => m.variantId),
+    (await db.manualPrice.findMany({ where: { userId: userId ?? NOBODY, variantId: { in: variantIds } }, select: { variantId: true } })).map((m) => m.variantId),
   );
   const others = variantIds.filter((id) => !manualIds.has(id));
 
   if (source === "LOCAL") {
     const reports = await db.localPriceReport.findMany({
-      where: { userId, variantId: { in: others } },
+      where: { userId: userId ?? NOBODY, variantId: { in: others } },
       orderBy: [{ seenOn: "asc" }, { createdAt: "asc" }],
     });
     for (const r of reports) {
@@ -174,7 +186,7 @@ export async function getPriceSeries(
   }
   if (manualIds.size) {
     const snaps = await db.priceSnapshot.findMany({
-      where: { variantId: { in: [...manualIds] }, source: "MANUAL", ...(fromDay ? { day: { gte: fromDay } } : {}) },
+      where: { variantId: { in: [...manualIds] }, source: manualSource(userId ?? NOBODY), ...(fromDay ? { day: { gte: fromDay } } : {}) },
       orderBy: { day: "asc" },
     });
     for (const s of snaps) if (s.market != null) push(s.variantId, s.day, s.market, s.currency);
@@ -182,10 +194,10 @@ export async function getPriceSeries(
   return series;
 }
 
-export async function availableSources(db: PrismaClient, userId: string): Promise<string[]> {
+export async function availableSources(db: PrismaClient, userId: string | null): Promise<string[]> {
   const [cm, local] = await Promise.all([
     db.priceSnapshot.findFirst({ where: { source: "CARDMARKET" }, select: { id: true } }),
-    db.localPriceReport.findFirst({ where: { userId }, select: { id: true } }),
+    db.localPriceReport.findFirst({ where: { userId: userId ?? NOBODY }, select: { id: true } }),
   ]);
   return ["TCGPLAYER", ...(local ? ["LOCAL"] : []), ...(cm ? ["CARDMARKET"] : [])];
 }

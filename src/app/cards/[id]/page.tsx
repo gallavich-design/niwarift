@@ -9,8 +9,8 @@ import { CardArt, DomainChip, Ticker } from "@/components/cards/bits";
 import { DomainStripe } from "@/components/cards/DomainStripe";
 import { RulesText } from "@/components/cards/RulesText";
 import { pipeSplit } from "@/lib/catalog/grouping";
-import { ART_LABEL, SOURCE_LABEL, type VariantArt } from "@/lib/domain/enums";
-import { getFx, getSettings, missingRates } from "@/lib/prices/data";
+import { ART_LABEL, SOURCE_LABEL, manualSource, type VariantArt } from "@/lib/domain/enums";
+import { getFx, getSettings, missingRates, NOBODY } from "@/lib/prices/data";
 import { convert, formatMoney } from "@/lib/money/money";
 import { SOURCE_SERIES_COLOR } from "@/config/chartColors";
 import { LineChart } from "@/components/charts/LineChart";
@@ -18,6 +18,7 @@ import { Delta, SourceStamp } from "@/components/money/Money";
 import { cn } from "@/lib/ui";
 import { Disclosure, LocalPriceForm, ManualPriceForm } from "./PriceForms";
 import { AddToDeck } from "./AddToDeck";
+import { LoginPrompt } from "@/components/auth/LoginPrompt";
 import { ErrataDiff } from "@/components/cards/ErrataDiff";
 import { RULING_LABEL, type RulingType } from "@/lib/rulings/service";
 import { rotationLabel } from "@/lib/rulings/rotation";
@@ -56,11 +57,15 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const variantIds = variants.map((x) => x.id);
 
   const [snaps, localReports, manual, myDecks, usedIn, rulings, bannedNames] = await Promise.all([
-    db.priceSnapshot.findMany({ where: { variantId: { in: variantIds } }, orderBy: { day: "asc" } }),
-    db.localPriceReport.findMany({ where: { userId, variantId: { in: variantIds } }, orderBy: [{ seenOn: "asc" }, { createdAt: "asc" }] }),
-    db.manualPrice.findMany({ where: { userId, variantId: { in: variantIds } } }),
-    db.deck.findMany({ where: { userId }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true } }),
-    db.deckCard.findMany({ where: { cardId: card.id, deck: { userId } }, include: { deck: { select: { id: true, name: true } } } }),
+    db.priceSnapshot.findMany({
+      // Shared sources, plus this user's own manual-price history (other users' stays private).
+      where: { variantId: { in: variantIds }, OR: [{ source: { not: { startsWith: "MANUAL" } } }, { source: manualSource(userId ?? NOBODY) }] },
+      orderBy: { day: "asc" },
+    }),
+    db.localPriceReport.findMany({ where: { userId: userId ?? NOBODY, variantId: { in: variantIds } }, orderBy: [{ seenOn: "asc" }, { createdAt: "asc" }] }),
+    db.manualPrice.findMany({ where: { userId: userId ?? NOBODY, variantId: { in: variantIds } } }),
+    db.deck.findMany({ where: { userId: userId ?? NOBODY }, orderBy: { updatedAt: "desc" }, select: { id: true, name: true } }),
+    db.deckCard.findMany({ where: { cardId: card.id, deck: { userId: userId ?? NOBODY } }, include: { deck: { select: { id: true, name: true } } } }),
     db.rulingEvent.findMany({
       where: { OR: [{ cards: { some: { cardId: card.id } } }, { type: "ROTATION", setCode: card.set.code }] },
       orderBy: [{ effectiveOn: "desc" }, { createdAt: "desc" }],
@@ -114,7 +119,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
           name: SOURCE_LABEL.MANUAL,
           color: SOURCE_SERIES_COLOR.MANUAL,
           dashed: true,
-          points: selSnaps.filter((s) => s.source === "MANUAL" && s.market != null).map((s) => ({ day: s.day, value: conv(s.market!, s.currency)! })),
+          points: selSnaps.filter((s) => s.source.startsWith("MANUAL") && s.market != null).map((s) => ({ day: s.day, value: conv(s.market!, s.currency)! })),
         },
       ].filter((s) => s.points.length > 0)
     : [];
@@ -178,7 +183,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
           <PriceHeadline snaps={selSnaps.filter((s) => s.source === "TCGPLAYER")} manual={selManual} conv={conv} display={display} />
 
           <div className="mt-4 flex flex-wrap gap-2">
-            <AddToDeck cardId={card.id} decks={myDecks} />
+            {userId ? <AddToDeck cardId={card.id} decks={myDecks} /> : <LoginPrompt next={`/cards/${card.id}`}>Log in to add to a deck</LoginPrompt>}
           </div>
           {usedIn.length > 0 && (
             <p className="mt-3 text-sm text-ink-2" data-testid="used-in-decks">
@@ -303,6 +308,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 </SourceRow>
               )}
             </ul>
+            {userId ? (
             <div className="mt-3 flex flex-wrap gap-3">
               <Disclosure label="Report local price">
                 <LocalPriceForm variantId={selected.id} today={today} />
@@ -311,6 +317,14 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 <ManualPriceForm variantId={selected.id} current={selManual ? { amount: selManual.price, currency: selManual.currency } : null} defaultCurrency={display} />
               </Disclosure>
             </div>
+            ) : (
+              <p className="mt-3 text-sm text-ink-3">
+                <a href={`/login?next=${encodeURIComponent(`/cards/${card.id}`)}`} className="text-quill hover:underline">
+                  Log in
+                </a>{" "}
+                to record local prices or set your own price.
+              </p>
+            )}
 
             {chartSeries.length > 0 && (
               <div className="mt-4 rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">

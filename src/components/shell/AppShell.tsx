@@ -2,14 +2,19 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MoreHorizontal, Search } from "lucide-react";
+import { LogIn, MoreHorizontal, Search, UserRound } from "lucide-react";
 import { Suspense, useState } from "react";
 import { cn } from "@/lib/ui";
 import { NAV } from "./nav";
 import { CommandPalette } from "./CommandPalette";
 import { NavProgress } from "./NavProgress";
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export interface ShellUser {
+  name: string | null;
+  email: string | null;
+}
+
+export function AppShell({ children, user }: { children: React.ReactNode; user: ShellUser | null }) {
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -18,8 +23,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   const secondary = NAV.filter((n) => !PRIMARY.includes(n.href));
   const [moreOpen, setMoreOpen] = useState(false);
 
-  // Sign-in and public share pages stand alone: no navigation into the private app.
-  if (pathname === "/login" || pathname.startsWith("/share/")) return <main className="min-h-dvh">{children}</main>;
+  // Log-in, sign-up and public share pages stand alone, without the app's navigation.
+  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/share/")) return <main className="min-h-dvh">{children}</main>;
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_minmax(0,1fr)]">
@@ -66,6 +71,26 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             })}
           </ul>
         </nav>
+        <div className="border-t border-rule p-3" data-testid="account-rail">
+          {user ? (
+            <Link href="/settings#account" className="flex items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-1.5 hover:bg-hover">
+              <Avatar user={user} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-medium">{user.name ?? user.email}</span>
+                {user.name && <span className="block truncate text-xs text-ink-3">{user.email}</span>}
+              </span>
+            </Link>
+          ) : (
+            <div className="grid gap-2">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="flex h-9 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-quill text-sm font-medium text-white hover:bg-quill/90">
+                <LogIn size={15} aria-hidden /> Log in
+              </Link>
+              <Link href={`/register?next=${encodeURIComponent(pathname)}`} className="flex h-9 items-center justify-center rounded-[var(--radius-control)] border border-rule-strong bg-sheet text-sm font-medium hover:bg-hover">
+                Create account
+              </Link>
+            </div>
+          )}
+        </div>
       </aside>
 
       {/* Mobile top bar */}
@@ -80,6 +105,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         >
           <Search size={18} />
         </button>
+        {user ? (
+          <Link href="/settings#account" aria-label="Your account" className="grid size-9 place-items-center rounded-full hover:bg-hover">
+            <Avatar user={user} />
+          </Link>
+        ) : (
+          <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="inline-flex h-8 items-center rounded-[var(--radius-control)] bg-quill px-3 text-sm font-medium text-white" data-testid="mobile-login">
+            Log in
+          </Link>
+        )}
       </header>
 
       <main className="min-w-0 pb-24 md:pb-10">
@@ -145,6 +179,15 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
     </div>
+  );
+}
+
+function Avatar({ user }: { user: ShellUser }) {
+  const letter = (user.name ?? user.email ?? "?").trim().charAt(0).toUpperCase();
+  return (
+    <span aria-hidden className="grid size-7 shrink-0 place-items-center rounded-full bg-quill-tint text-[13px] font-semibold text-quill">
+      {letter || <UserRound size={14} />}
+    </span>
   );
 }
 

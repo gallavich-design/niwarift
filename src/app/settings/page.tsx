@@ -1,13 +1,14 @@
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { requireUser } from "@/lib/currentUser";
 import { availableSources, getFx, getSettings } from "@/lib/prices/data";
 import { MoneyForm } from "./MoneyForm";
 import { ActionButton } from "./ActionButton";
 import { runPriceSync } from "./actions";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { SyncButton } from "./SyncButton";
-import { authConfig } from "@/lib/auth/session";
-import { signOut } from "@/app/login/actions";
+import { signOut, signOutEverywhere } from "@/app/login/actions";
+import { unclaimedOwner } from "@/lib/auth/startSession";
+import { ClaimForm, PasswordForm } from "./AccountForms";
 import { Button } from "@/components/ui/Button";
 
 export const metadata = { title: "Settings" };
@@ -17,16 +18,19 @@ function fmt(d: Date) {
   return d.toLocaleString("en-GB", { timeZone: "Asia/Bangkok", dateStyle: "medium", timeStyle: "short" }) + " ICT";
 }
 
-export default async function SettingsPage() {
-  const userId = await getCurrentUserId();
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ claimed?: string }> }) {
+  const { claimed } = await searchParams;
+  const user = await requireUser("/settings");
+  const userId = user.id;
   const settings = await getSettings(db, userId);
-  const [lastSync, counts, sets, fx, sources, lastPrices] = await Promise.all([
+  const [lastSync, counts, sets, fx, sources, lastPrices, owner] = await Promise.all([
     db.syncRun.findFirst({ where: { kind: "CARDS", ok: true }, orderBy: { startedAt: "desc" } }),
     Promise.all([db.card.count(), db.cardVariant.count()]),
     db.set.findMany({ orderBy: [{ releaseDate: "asc" }] }),
     getFx(db, {}),
     availableSources(db, userId),
     db.syncRun.findFirst({ where: { kind: "PRICES", ok: true }, orderBy: { startedAt: "desc" } }),
+    unclaimedOwner(),
   ]);
   const priceDetail = lastPrices?.detail ? (JSON.parse(lastPrices.detail) as { day: string; snapshots: number; unmatchedPrices: number }) : null;
   const valuationSources = [...new Set([...sources, "LOCAL"])].filter((s) => s !== "CARDMARKET" || sources.includes(s));
@@ -36,10 +40,66 @@ export default async function SettingsPage() {
     <div className="mx-auto max-w-[880px] px-4 py-6 md:px-8 md:py-8">
       <PageHeader title="Settings" />
 
-      <Section id="money" title="Money" description="How values are shown. Prices and purchases are always stored in the currency they happened in; conversion is for display only.">
-        <MoneyForm initial={settings} sources={valuationSources} dailyRates={fx.rates} />
+      {claimed && (
+        <p role="status" className="mb-6 rounded-[var(--radius-panel)] border border-rule bg-gain-tint px-4 py-3 text-sm text-gain" data-testid="claimed">
+          Done — the existing decks, trade lists and settings are now in your account, and you&apos;re the admin.
+        </p>
+      )}
+
+      {owner && (
+        <Section
+          id="claim"
+          title="Existing data"
+          description="This server still has the decks, trade lists and settings from before accounts existed. If they're yours, enter the old site password to move them into this account. The account that does this becomes the admin."
+        >
+          <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">
+            <ClaimForm />
+          </div>
+        </Section>
+      )}
+
+      <Section id="account" title="Account" description="Your decks, trade lists and settings belong to this account.">
+        <div className="space-y-5 rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">
+          <dl className="grid gap-1 text-sm">
+            <div className="flex gap-2">
+              <dt className="w-16 shrink-0 text-ink-3">Email</dt>
+              <dd className="min-w-0 truncate" data-testid="account-email">{user.email}</dd>
+            </div>
+            {user.name && (
+              <div className="flex gap-2">
+                <dt className="w-16 shrink-0 text-ink-3">Name</dt>
+                <dd className="min-w-0 truncate">{user.name}</dd>
+              </div>
+            )}
+            {user.isAdmin && (
+              <div className="flex gap-2">
+                <dt className="w-16 shrink-0 text-ink-3">Role</dt>
+                <dd>Admin</dd>
+              </div>
+            )}
+          </dl>
+          <PasswordForm />
+          <div className="flex flex-wrap gap-2 border-t border-rule pt-4">
+            <form action={signOut}>
+              <Button type="submit" variant="secondary">
+                Log out
+              </Button>
+            </form>
+            <form action={signOutEverywhere}>
+              <Button type="submit" variant="ghost">
+                Log out on every device
+              </Button>
+            </form>
+          </div>
+        </div>
       </Section>
 
+      <Section id="money" title="Money" description="How values are shown. Prices and purchases are always stored in the currency they happened in; conversion is for display only.">
+        <MoneyForm initial={settings} sources={valuationSources} dailyRates={fx.rates} isAdmin={user.isAdmin} />
+      </Section>
+
+      {user.isAdmin && (
+        <>
       <Section
         id="prices"
         title="Price data"
@@ -102,15 +162,9 @@ export default async function SettingsPage() {
         )}
       </Section>
 
-      {authConfig().password && (
-        <Section id="account" title="Sign-in" description="This install is protected by the app password (APP_PASSWORD). Sessions last 30 days; changing the password signs every device out.">
-          <form action={signOut} className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">
-            <Button type="submit" variant="secondary">
-              Sign out on this device
-            </Button>
-          </form>
-        </Section>
+        </>
       )}
+
 
     </div>
   );

@@ -1,11 +1,11 @@
-// Single-owner sign-in (v1 is single-user). One password from APP_PASSWORD; a signed, expiring session
-// cookie. Uses Web Crypto only, so it runs in middleware (edge) and in server actions alike.
+// Account sessions: a signed, expiring cookie that names the user. Uses Web Crypto only.
 //
-// Cookie value: "<expiresAtMs>.<base64url HMAC-SHA256(expiresAtMs)>". The HMAC key is AUTH_SECRET, or a
-// hash of APP_PASSWORD when AUTH_SECRET isn't set — so changing the password signs everyone out.
+// Cookie value: "<userId>.<sessionVersion>.<expiresAtMs>.<base64url HMAC-SHA256 of the first three>".
+// The HMAC key is AUTH_SECRET (or, on older installs, a hash of APP_PASSWORD). Bumping a user's
+// sessionVersion (password change, "sign out everywhere") makes their old cookies stop working.
 
-export const SESSION_COOKIE = "rl_session";
-export const SESSION_DAYS = 30;
+export const SESSION_COOKIE = "nw_session";
+const SESSION_DAYS = 30;
 
 const enc = new TextEncoder();
 
@@ -15,9 +15,18 @@ function b64url(buf: ArrayBuffer): string {
   return btoa(s).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
-export function authConfig(env: Record<string, string | undefined> = process.env) {
-  const password = env.APP_PASSWORD?.trim() || null;
-  return { password, secret: env.AUTH_SECRET?.trim() || (password ? `pw:${password}` : null) };
+/** The key that signs session cookies, or null when a production server has none set. */
+export function sessionSecret(env: Record<string, string | undefined> = process.env): string | null {
+  const s = env.AUTH_SECRET?.trim();
+  if (s) return s;
+  const pw = env.APP_PASSWORD?.trim();
+  if (pw) return `pw:${pw}`;
+  return env.NODE_ENV === "production" ? null : "dev-only-secret";
+}
+
+/** The old site password, now only used once to claim the data of the original single-owner install. */
+export function legacyPassword(env: Record<string, string | undefined> = process.env): string | null {
+  return env.APP_PASSWORD?.trim() || null;
 }
 
 async function key(secret: string) {
@@ -38,51 +47,33 @@ export function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export async function createSession(secret: string, now = Date.now()): Promise<{ value: string; expires: Date }> {
+export async function createSession(userId: string, version: number, secret: string, now = Date.now()): Promise<{ value: string; expires: Date }> {
   const exp = now + SESSION_DAYS * 86_400_000;
-  return { value: `${exp}.${await sign(String(exp), secret)}`, expires: new Date(exp) };
+  const payload = `${userId}.${version}.${exp}`;
+  return { value: `${payload}.${await sign(payload, secret)}`, expires: new Date(exp) };
 }
 
-export async function verifySession(value: string | undefined, secret: string, now = Date.now()): Promise<boolean> {
-  if (!value) return false;
-  const [exp, sig] = value.split(".");
-  if (!exp || !sig || !/^\d+$/.test(exp) || Number(exp) < now) return false;
-  return safeEqual(sig, await sign(exp, secret));
+export async function verifySession(value: string | undefined, secret: string, now = Date.now()): Promise<{ userId: string; version: number } | null> {
+  if (!value) return null;
+  const parts = value.split(".");
+  if (parts.length !== 4) return null;
+  const [userId, version, exp, sig] = parts;
+  if (!/^[a-z0-9]+$/i.test(userId) || !/^\d+$/.test(version) || !/^\d+$/.test(exp) || Number(exp) < now) return null;
+  if (!safeEqual(sig, await sign(`${userId}.${version}.${exp}`, secret))) return null;
+  return { userId, version: Number(version) };
 }
 
-/** Paths anyone may open: sign-in, read-only share links, cron (has its own bearer token), PWA files. */
-export function isPublicPath(pathname: string): boolean {
-  return (
-    pathname === "/login" ||
-    pathname.startsWith("/share/") ||
-    pathname.startsWith("/api/cron/") ||
-    pathname.startsWith("/_next/") ||
-    pathname.startsWith("/icons/") ||
-    pathname === "/img" || // card pictures (share links show them too)
-    ["/manifest.webmanifest", "/logo.png", "/sw.js", "/offline.html", "/favicon.ico", "/robots.txt"].includes(pathname)
-  );
-}
-
-/**
- * Whether the app may run without a password. Development is always open. A production server needs
- * APP_PASSWORD, or an explicit RIFT_LEDGER_OPEN=1 for a trusted machine/LAN (never on the internet).
- * The Host header is not trusted for this — clients can set it.
- */
-export function openWithoutPassword(env: Record<string, string | undefined> = process.env): boolean {
-  return env.NODE_ENV !== "production" || env.RIFT_LEDGER_OPEN === "1";
-}
-
-/** Only allow redirects back into this app after sign-in. */
+/** Only allow redirects back into this app after signing in. */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") ? next : "/dashboard";
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") && !next.startsWith("/register") ? next : "/dashboard";
 }
 
 /**
  * Cron endpoints: with CRON_SECRET, require `Authorization: Bearer <secret>`. Without it, they only
- * run where the whole app is open (development, or RIFT_LEDGER_OPEN=1) — never on a public server.
+ * run in development or with RIFT_LEDGER_OPEN=1 (a trusted machine) — never on a public server.
  */
 export function cronAuthorized(authorization: string | null, env: Record<string, string | undefined> = process.env): boolean {
   const secret = env.CRON_SECRET?.trim();
   if (secret) return safeEqual(authorization ?? "", `Bearer ${secret}`);
-  return openWithoutPassword(env);
+  return env.NODE_ENV !== "production" || env.RIFT_LEDGER_OPEN === "1";
 }

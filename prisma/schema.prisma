@@ -18,10 +18,13 @@ datasource db {
 // ───────────────────────────── Users ─────────────────────────────
 
 model User {
-  id        String   @id @default(cuid())
-  email     String?  @unique
-  name      String?
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  email          String?  @unique // stored lowercase
+  name           String?
+  passwordHash   String? // "scrypt$N$r$p$salt$hash"; null for the old single-owner account until claimed
+  isAdmin        Boolean  @default(false) // can run syncs and set exchange-rate overrides for everyone
+  sessionVersion Int      @default(0) // bumped to sign the account out on every device
+  createdAt      DateTime @default(now())
 
   settings          Settings?
   localPriceReports LocalPriceReport[]

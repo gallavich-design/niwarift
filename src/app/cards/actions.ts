@@ -3,8 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
-import { CURRENCIES } from "@/lib/domain/enums";
+import { requireUserId } from "@/lib/currentUser";
+import { CURRENCIES, manualSource } from "@/lib/domain/enums";
 import { dayKey, dayToDate } from "@/config/app";
 import type { Result } from "@/lib/result";
 
@@ -43,7 +43,7 @@ export type LocalPayload = z.input<typeof LocalInput>;
 export async function reportLocalPrice(payload: LocalPayload): Promise<Result> {
   const parsed = LocalInput.safeParse(payload);
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const p = parsed.data;
   await assertVariants([p.variantId]);
   await db.localPriceReport.create({
@@ -64,7 +64,7 @@ export type ManualPayload = z.input<typeof ManualInput>;
 export async function setManualPrice(payload: ManualPayload): Promise<Result> {
   const parsed = ManualInput.safeParse(payload);
   if (!parsed.success) return { ok: false, message: "Check the highlighted fields.", fieldErrors: fieldErrors(parsed.error) };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const m = parsed.data;
   await assertVariants([m.variantId]);
   const today = dayKey();
@@ -76,9 +76,9 @@ export async function setManualPrice(payload: ManualPayload): Promise<Result> {
     }),
     // keep a dated history so the override charts like any other source
     db.priceSnapshot.upsert({
-      where: { variantId_source_day: { variantId: m.variantId, source: "MANUAL", day: today } },
+      where: { variantId_source_day: { variantId: m.variantId, source: manualSource(userId), day: today } },
       update: { market: m.price, currency: m.currency, capturedAt: new Date() },
-      create: { variantId: m.variantId, source: "MANUAL", day: today, market: m.price, currency: m.currency },
+      create: { variantId: m.variantId, source: manualSource(userId), day: today, market: m.price, currency: m.currency },
     }),
   ]);
   refresh();
@@ -86,7 +86,7 @@ export async function setManualPrice(payload: ManualPayload): Promise<Result> {
 }
 
 export async function clearManualPrice(variantId: string): Promise<Result> {
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   await db.manualPrice.deleteMany({ where: { userId, variantId } });
   refresh();
   return { ok: true, data: undefined, message: "Manual price removed." };

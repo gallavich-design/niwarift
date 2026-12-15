@@ -4,9 +4,8 @@ Open items for what the site does today: card prices, the Market dashboard, card
 (with image export), trades and tournament decks.
 
 ## Accounts
-- **Multi-user accounts (Auth.js)** — the site is protected by one owner password (`APP_PASSWORD`).
-  Every user-owned table already has `userId`, so real accounts can be added if more than one person
-  ever needs their own decks and trade lists.
+- **Password reset by email** — there's no email sending yet, so a forgotten password can only be reset
+  by the admin in the database. Needs an email provider (and its secret) to add.
 
 ## Prices
 - **Cardmarket prices** — a legitimate public route exists (Cardmarket's price-guide download, game 22

@@ -64,7 +64,7 @@ function marker(printName: string): string {
 /** Prices per printing, in the display currency (manual override > chosen source). */
 export async function loadDeckPricing(
   db: PrismaClient,
-  userId: string,
+  userId: string | null,
   cardIds: string[],
   source: string,
   fx: FxTable,

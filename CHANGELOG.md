@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-15 — Accounts
+
+- Anyone can sign up with an email and password; the site-wide password gate (`src/middleware.ts`) is gone. Visitors can browse Market, Cards, Errata & bans, Tournaments and the trade calculator; decks, trade lists, settings and tournament import need an account.
+- Each account has its own decks, trade lists, settings, local price reports and manual prices. Manual-price history is now stored per user (`PriceSnapshot.source = "MANUAL:<userId>"`).
+- Settings → Existing data: enter the old `APP_PASSWORD` to move the pre-accounts data into your account; that account becomes the admin. Only the admin can Sync now, set exchange-rate overrides and delete errata.
+- Settings → Account: change password, log out, log out on every device. Failed log-ins are slowed down per address and email.
+- Migration `20261215090000_user_accounts` adds `User.passwordHash`, `isAdmin`, `sessionVersion`.
+
 ## 2026-12-15 — Old tables removed from the database
 
 - Migration `20261215080000_drop_removed_features` drops the tables of the features removed earlier (StorageLocation, Order, Lot, Sale, SaleAllocation, SealedProduct, SealedPriceSnapshot, PackOpening, MetaDeck, MetaDeckCard, Alert, WatchItem, Venue, Event), deletes the leftover demo account and drops `User.isDemo`. The data in them is deleted permanently, as asked. Decks, trade lists, settings, prices and the card catalogue are untouched.

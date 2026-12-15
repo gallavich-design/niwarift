@@ -15,7 +15,7 @@ async function main() {
   try {
     await db.user.deleteMany({}); // cascades to every user-owned table
     await db.rulingEvent.deleteMany({});
-    await db.priceSnapshot.deleteMany({ where: { source: { in: ["DEMO", "MANUAL"] } } });
+    await db.priceSnapshot.deleteMany({ where: { OR: [{ source: "DEMO" }, { source: { startsWith: "MANUAL" } }] } });
     const n = await db.priceSnapshot.count({ where: { source: "TCGPLAYER" } });
     if (!n) throw new Error("No TCGplayer prices in dev.db — run npm run sync:prices first.");
     // Tests reason about "today" and "yesterday": keep only the newest day of prices and file it under

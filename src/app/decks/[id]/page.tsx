@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { requireUser } from "@/lib/currentUser";
 import { dayKey } from "@/config/app";
 import { getFx, getPriceSeries, getSettings, missingRates, seriesDays } from "@/lib/prices/data";
 import { priceOn } from "@/lib/prices/data";
@@ -30,7 +30,7 @@ export async function generateMetadata({ params }: { params: Promise<{ id: strin
 
 export default async function DeckPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const userId = await getCurrentUserId();
+  const { id: userId } = await requireUser(`/decks/${id}`);
   const deck = await db.deck.findFirst({
     where: { id, userId },
     include: { cards: true, versions: { orderBy: { version: "desc" }, take: 30 }, matches: { orderBy: [{ playedOn: "desc" }, { id: "desc" }] } },

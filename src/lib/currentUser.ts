@@ -1,28 +1,61 @@
-// v1 runs single-user. Every user-owned row still carries a userId so Auth.js can slot in later
-// (tracked in NEXT.md). Until then, every request acts as the local owner.
+// Who is signed in. Pages and actions call these; nothing here writes to the database.
 
+import { cache } from "react";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
 import { db } from "./db";
+import { SESSION_COOKIE, sessionSecret, verifySession } from "./auth/session";
 
-const LOCAL_EMAIL = "owner@local";
-
-// Read first; create only on the very first request. Page loads must not write: on SQLite a write
-// waits for any running save and can time out.
-let ownerIdCache: string | null = null;
-async function getOwnerId(): Promise<string> {
-  if (ownerIdCache) return ownerIdCache;
-  const found = await db.user.findUnique({ where: { email: LOCAL_EMAIL }, select: { id: true } });
-  const user =
-    found ??
-    (await db.user.upsert({
-      where: { email: LOCAL_EMAIL },
-      update: {},
-      create: { email: LOCAL_EMAIL, name: "Owner", settings: { create: {} } },
-      select: { id: true },
-    }));
-  ownerIdCache = user.id;
-  return user.id;
+export interface CurrentUser {
+  id: string;
+  email: string | null;
+  name: string | null;
+  isAdmin: boolean;
 }
 
-export function getCurrentUserId(): Promise<string> {
-  return getOwnerId();
+/** The signed-in user for this request, or null (once per request). */
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
+  const secret = sessionSecret();
+  if (!secret) return null;
+  let value: string | undefined;
+  try {
+    value = (await cookies()).get(SESSION_COOKIE)?.value;
+  } catch {
+    return null; // outside a request (scripts, tests)
+  }
+  const s = await verifySession(value, secret);
+  if (!s) return null;
+  const u = await db.user.findUnique({ where: { id: s.userId }, select: { id: true, email: true, name: true, isAdmin: true, sessionVersion: true, passwordHash: true } });
+  if (!u || !u.passwordHash || u.sessionVersion !== s.version) return null;
+  return { id: u.id, email: u.email, name: u.name, isAdmin: u.isAdmin };
+});
+
+export async function getCurrentUserId(): Promise<string | null> {
+  return (await getCurrentUser())?.id ?? null;
+}
+
+/** For pages that need an account: sends visitors to the login page, then back here. */
+export async function requireUser(here: string): Promise<CurrentUser> {
+  const u = await getCurrentUser();
+  if (u) return u;
+  redirect(`/login?next=${encodeURIComponent(here)}`);
+}
+
+/** For server actions and API routes: the user's id, or an error the caller shows. */
+export class SignInRequired extends Error {
+  constructor() {
+    super("Log in to do that.");
+  }
+}
+
+export async function requireUserId(): Promise<string> {
+  const id = await getCurrentUserId();
+  if (!id) throw new SignInRequired();
+  return id;
+}
+
+export async function requireAdmin(): Promise<CurrentUser> {
+  const u = await getCurrentUser();
+  if (!u?.isAdmin) throw new Error("Only the admin can do that.");
+  return u;
 }
