@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 — Deck page: side panels stacked
+
+- On the deck page, **Versions** and **Export & share** now sit directly under Cost in the right-hand column instead of in a separate row below the cards, which left a large empty gap. The value chart and match log use the full width underneath.
+
 ## 2026-12-15 — Renamed to Niwarift
 
 No schema changes.

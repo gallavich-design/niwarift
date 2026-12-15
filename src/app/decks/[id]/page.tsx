@@ -110,9 +110,48 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
         currency={display}
         sourceLabel={SOURCE_LABEL[settings.defaultValuationSource] ?? settings.defaultValuationSource}
         notices={notices}
+        sidePanels={
+          <>
+            <section aria-labelledby="versions-h" className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" data-testid="versions">
+              <h2 id="versions-h" className="eyebrow mb-3">
+                Versions
+              </h2>
+              <ol className="space-y-3">
+                {deck.versions.map((v, i) => {
+                  const diff: DiffEntry[] = JSON.parse(v.diff);
+                  return (
+                    <li key={v.id} className="text-sm">
+                      <div className="flex items-baseline justify-between gap-2">
+                        <span className="font-medium">
+                          v{v.version}
+                          {i === 0 && <span className="ml-1.5 text-xs font-normal text-ink-3">current</span>}
+                        </span>
+                        <span className="num text-xs text-ink-3">{v.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+                      </div>
+                      <p className="mt-0.5 text-xs text-ink-2" data-testid="version-diff">
+                        {v.version === 1 && !diff.length ? "Created" : diff.length ? formatDiff(diff) : "Printing or proxy changes"}
+                      </p>
+                      {i > 0 && <RestoreButton deckId={deck.id} version={v.version} />}
+                    </li>
+                  );
+                })}
+              </ol>
+            </section>
+            <section aria-labelledby="export-h" className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">
+              <h2 id="export-h" className="eyebrow mb-3">
+                Export &amp; share
+              </h2>
+              <ExportShare
+                deckId={deck.id}
+                deckName={deck.name}
+                shareToken={deck.shareToken}
+              />
+            </section>
+          </>
+        }
       />
 
-      <div className="mt-10 grid gap-8 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="mt-10">
         <div className="min-w-0 space-y-8">
           <section aria-labelledby="hist-h" className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4 sm:p-5">
             <h2 id="hist-h" className="mb-3 text-base font-semibold">
@@ -192,43 +231,6 @@ export default async function DeckPage({ params }: { params: Promise<{ id: strin
           </section>
         </div>
 
-        <aside className="space-y-6">
-          <section aria-labelledby="versions-h" className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" data-testid="versions">
-            <h2 id="versions-h" className="eyebrow mb-3">
-              Versions
-            </h2>
-            <ol className="space-y-3">
-              {deck.versions.map((v, i) => {
-                const diff: DiffEntry[] = JSON.parse(v.diff);
-                return (
-                  <li key={v.id} className="text-sm">
-                    <div className="flex items-baseline justify-between gap-2">
-                      <span className="font-medium">
-                        v{v.version}
-                        {i === 0 && <span className="ml-1.5 text-xs font-normal text-ink-3">current</span>}
-                      </span>
-                      <span className="num text-xs text-ink-3">{v.createdAt.toLocaleString("en-GB", { timeZone: "Asia/Bangkok", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
-                    </div>
-                    <p className="mt-0.5 text-xs text-ink-2" data-testid="version-diff">
-                      {v.version === 1 && !diff.length ? "Created" : diff.length ? formatDiff(diff) : "Printing or proxy changes"}
-                    </p>
-                    {i > 0 && <RestoreButton deckId={deck.id} version={v.version} />}
-                  </li>
-                );
-              })}
-            </ol>
-          </section>
-          <section aria-labelledby="export-h" className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4">
-            <h2 id="export-h" className="eyebrow mb-3">
-              Export &amp; share
-            </h2>
-            <ExportShare
-              deckId={deck.id}
-              deckName={deck.name}
-              shareToken={deck.shareToken}
-            />
-          </section>
-        </aside>
       </div>
     </div>
   );
