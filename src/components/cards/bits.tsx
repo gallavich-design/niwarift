@@ -41,12 +41,15 @@ export function CardArt({
   landscape,
   className,
   priority,
+  width,
 }: {
   src: string | null;
   alt: string;
   landscape?: boolean;
   className?: string;
   priority?: boolean;
+  /** About how wide it is shown, in CSS pixels (default: a thumbnail). */
+  width?: number;
 }) {
   return (
     <span
@@ -59,7 +62,7 @@ export function CardArt({
       {src ? (
         // Upstream images are already sized for the web; next/image optimisation is off (next.config.ts).
         // FramedImage turns sideways/upright sources to match the frame (TCGplayer battlefields are upright).
-        <FramedImage src={src} alt={alt} landscape={landscape} loading={priority ? "eager" : "lazy"} />
+        <FramedImage src={src} alt={alt} landscape={landscape} loading={priority ? "eager" : "lazy"} width={width ?? (priority ? 372 : 160)} />
       ) : (
         <span className="absolute inset-0 grid place-items-center text-xs text-ink-3">No image</span>
       )}

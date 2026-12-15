@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — Card pictures served by the site
+
+- Card pictures now come through the site's own `/img` address instead of straight from Riot's and TCGplayer's servers. Riot's originals are full-size PNGs (~750 KB each) on a domain (rgpub.io) that some content blockers and DNS filters block, which showed as "No image" on phones. `/img` fetches them from Riot's CDN already resized as WebP: about 7 KB for list thumbnails and 23 KB for grid pictures, instead of 750 KB. Browsers keep them for a year; the server keeps recent ones in memory.
+- Only Riot's and TCGplayer's picture hosts are fetched (not an open proxy). `/img` works without signing in, so share links keep their pictures.
+
+No schema changes.
+
 ## 2026-12-15 — Tournament card pictures
 
 - Tournament deck pages, standings and Top decks showed "No image" for cards whose picture is stored on their printing rather than on the card. They now use the base printing's picture, the same way the deck editor does.

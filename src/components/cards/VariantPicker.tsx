@@ -34,6 +34,7 @@ interface CardHit {
 }
 
 import { variantLabel } from "@/lib/catalog/variantLabel";
+import { cardImg } from "@/lib/images";
 export { variantLabel };
 
 /**
@@ -257,7 +258,7 @@ function Thumb({ url, domains }: { url: string | null; domains: string }) {
   return (
     <span className="relative h-9 w-[26px] shrink-0 overflow-hidden rounded-[3px] bg-inset">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      {url && <img src={url} alt="" className="h-full w-full object-cover" loading="lazy" />}
+      {url && <img src={cardImg(url, 40)} alt="" className="h-full w-full object-cover" loading="lazy" />}
       <DomainStripe domains={domains} className="absolute inset-x-0 top-0 h-[2px]" />
     </span>
   );
