@@ -13,6 +13,7 @@ import { DomainStripe } from "@/components/cards/DomainStripe";
 import { SearchField } from "@/components/cards/SearchField";
 import { DOMAIN_ORDER, domainColor } from "@/config/domains";
 import { CardFilterPanel, RarityGlyph } from "@/components/cards/CardFilterPanel";
+import { DomainIcon } from "@/components/icons/GameIcons";
 import { activeFilterCount, facetCounts, filterIds, filtersToParams, loadCardIndex, parseCardFilters, STATS, type CardFilters } from "@/lib/catalog/cardFilters";
 import { cn } from "@/lib/ui";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -123,10 +124,10 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                     scroll={false}
                     aria-pressed={on}
                     title={on ? `Remove ${d}` : `Show ${d} cards`}
-                    className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px]", on ? "font-medium" : "border-rule bg-sheet text-ink-2 hover:border-rule-strong")}
+                    className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border pr-3 pl-2 text-[13px]", on ? "font-medium" : "border-rule bg-sheet text-ink-2 hover:border-rule-strong")}
                     style={on ? { borderColor: c.solid, background: c.bg, color: c.fg } : undefined}
                   >
-                    <span className="size-2.5 rounded-full" style={{ background: c.solid }} aria-hidden />
+                    <DomainIcon domain={d} size={16} />
                     {d}
                   </Link>
                 );
@@ -140,7 +141,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                   aria-label={`Remove filter ${chip.label}`}
                   className="inline-flex h-8 items-center gap-1.5 rounded-full border border-quill/40 bg-quill-tint pr-2 pl-3 text-[13px] font-medium text-quill hover:border-quill"
                 >
-                  {chip.rarity && <RarityGlyph rarity={chip.rarity} size={12} />}
+                  {chip.rarity && <RarityGlyph rarity={chip.rarity} size={14} />}
                   {chip.label}
                   <X size={13} aria-hidden />
                 </Link>
