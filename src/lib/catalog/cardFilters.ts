@@ -114,11 +114,13 @@ export function loadCardIndex(db: PrismaClient): Promise<IndexedCard[]> {
         might: true,
         rulesText: true,
         rulesTextRich: true,
-        set: { select: { code: true, standardLegal: true } },
+        collectorNumber: true,
+        riftboundId: true,
+        set: { select: { code: true, standardLegal: true, releaseDate: true } },
         variants: { select: { set: { select: { code: true, standardLegal: true } } } },
       },
-      orderBy: { name: "asc" },
     });
+    rows.sort(bySetAndNumber);
     return rows.map((r) => {
       const sets = new Map([[r.set.code, r.set.standardLegal], ...r.variants.map((v) => [v.set.code, v.set.standardLegal] as const)]);
       const isBanned = banned.has(banKey(r.name));
@@ -138,6 +140,21 @@ export function loadCardIndex(db: PrismaClient): Promise<IndexedCard[]> {
       };
     });
   });
+}
+
+type Sortable = { name: string; collectorNumber: number | null; riftboundId: string | null; set: { code: string; releaseDate: Date | null } };
+
+/** Set by release (undated promo sets last), then collector number (OGN-001, OGN-001a, OGN-002…), then name. */
+export function bySetAndNumber(a: Sortable, b: Sortable): number {
+  const ra = a.set.releaseDate?.getTime() ?? Infinity;
+  const rb = b.set.releaseDate?.getTime() ?? Infinity;
+  return (
+    (ra === rb ? 0 : ra < rb ? -1 : 1) ||
+    a.set.code.localeCompare(b.set.code) ||
+    (a.collectorNumber ?? 1e9) - (b.collectorNumber ?? 1e9) ||
+    (a.riftboundId ?? "").localeCompare(b.riftboundId ?? "", "en", { numeric: true }) ||
+    a.name.localeCompare(b.name)
+  );
 }
 
 function inRange(v: number | null, r: Range): boolean {
@@ -183,7 +200,7 @@ export function facetCounts(index: IndexedCard[], f: CardFilters): Facets {
   return out;
 }
 
-/** Ids of matching cards, in name order. */
+/** Ids of matching cards, in set and collector-number order. */
 export function filterIds(index: IndexedCard[], f: CardFilters): string[] {
   return index.filter((c) => matches(c, f)).map((c) => c.id);
 }
