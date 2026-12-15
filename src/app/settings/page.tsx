@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
+import { getCurrentUserId } from "@/lib/currentUser";
 import { availableSources, getFx, getSettings } from "@/lib/prices/data";
 import { MoneyForm } from "./MoneyForm";
 import { ActionButton } from "./ActionButton";
@@ -19,14 +19,13 @@ function fmt(d: Date) {
 
 export default async function SettingsPage() {
   const userId = await getCurrentUserId();
-  const demo = await isDemoMode();
   const settings = await getSettings(db, userId);
   const [lastSync, counts, sets, fx, sources, lastPrices] = await Promise.all([
     db.syncRun.findFirst({ where: { kind: "CARDS", ok: true }, orderBy: { startedAt: "desc" } }),
     Promise.all([db.card.count(), db.cardVariant.count()]),
     db.set.findMany({ orderBy: [{ releaseDate: "asc" }] }),
     getFx(db, {}),
-    availableSources(db, userId, demo),
+    availableSources(db, userId),
     db.syncRun.findFirst({ where: { kind: "PRICES", ok: true }, orderBy: { startedAt: "desc" } }),
   ]);
   const priceDetail = lastPrices?.detail ? (JSON.parse(lastPrices.detail) as { day: string; snapshots: number; unmatchedPrices: number }) : null;

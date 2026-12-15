@@ -4,14 +4,14 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
+import { getCurrentUserId } from "@/lib/currentUser";
 import { quoteVariants } from "@/lib/prices/quote";
 import type { Result } from "@/lib/result";
 
 /** Unit prices in the display currency — the same numbers card pages show. */
 export async function quoteTrade(variantIds: string[]) {
   const userId = await getCurrentUserId();
-  return quoteVariants(db, userId, await isDemoMode(), variantIds.slice(0, 500));
+  return quoteVariants(db, userId, variantIds.slice(0, 500));
 }
 
 const ItemInput = z.object({

@@ -15,16 +15,16 @@ export interface UnitQuote {
   detail?: string;
 }
 
-export async function valuationSource(db: PrismaClient, userId: string, demo: boolean) {
+export async function valuationSource(db: PrismaClient, userId: string) {
   const settings = await getSettings(db, userId);
-  const sources = await availableSources(db, userId, demo);
+  const sources = await availableSources(db, userId);
   return sources.includes(settings.defaultValuationSource) ? settings.defaultValuationSource : sources[0];
 }
 
-export async function quoteVariants(db: PrismaClient, userId: string, demo: boolean, variantIds: string[], currency?: string) {
+export async function quoteVariants(db: PrismaClient, userId: string, variantIds: string[], currency?: string) {
   const settings = await getSettings(db, userId);
   const target = currency ?? settings.displayCurrency;
-  const source = await valuationSource(db, userId, demo);
+  const source = await valuationSource(db, userId);
   const [fx, book] = await Promise.all([getFx(db, settings.fxOverrides), getPriceBook(db, userId, [...new Set(variantIds)], source)]);
   const missing = missingRates(fx.table, [target, ...[...book.values()].map((q) => q.currency)]);
   const out: Record<string, UnitQuote> = {};

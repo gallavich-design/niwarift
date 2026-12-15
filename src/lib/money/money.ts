@@ -1,14 +1,10 @@
 // Money is always an integer number of minor units (cents / satang) plus an ISO currency code.
 // THB, USD and EUR all have 2 decimal places. No floating point arithmetic touches stored amounts.
 
-import type { Currency } from "@/lib/domain/enums";
-
 export interface Money {
   amount: number; // minor units, integer
   currency: string;
 }
-
-export const MINOR_UNITS: Record<string, number> = { THB: 2, USD: 2, EUR: 2 };
 
 const SYMBOL: Record<string, string> = { THB: "฿", USD: "$", EUR: "€" };
 
@@ -47,12 +43,7 @@ export function formatMoney(
   return `${sign}${sym}${body}`;
 }
 
-/** Percent with one decimal, e.g. +12.5%. `basis` 0 → null. */
-export function pct(change: number, basis: number): number | null {
-  if (!basis) return null;
-  return (change / basis) * 100;
-}
-
+/** A percentage with one decimal, e.g. +12.5%; null → "—". */
 export function formatPct(p: number | null, sign = true): string {
   if (p == null) return "—";
   const s = p < 0 ? "−" : sign && p > 0 ? "+" : "";
@@ -82,8 +73,4 @@ export function convert(amount: number, from: string, to: string, fx: FxTable): 
   if (!rFrom || !rTo) throw new MissingRateError(`No FX rate for ${from}→${to}`);
   // all currencies here have 2 minor digits, so minor units convert at the major-unit rate
   return Number(roundDiv(BigInt(amount) * BigInt(rTo), BigInt(rFrom)));
-}
-
-export function isCurrency(c: string): c is Currency {
-  return c === "THB" || c === "USD" || c === "EUR";
 }

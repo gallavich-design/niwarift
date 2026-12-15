@@ -7,10 +7,9 @@ import { Suspense, useState } from "react";
 import { cn } from "@/lib/ui";
 import { NAV } from "./nav";
 import { CommandPalette } from "./CommandPalette";
-import { DemoBanner } from "./DemoBanner";
 import { NavProgress } from "./NavProgress";
 
-export function AppShell({ children, demo = false }: { children: React.ReactNode; demo?: boolean }) {
+export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -84,7 +83,6 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
       </header>
 
       <main className="min-w-0 pb-24 md:pb-10">
-        {demo && <DemoBanner />}
         {children}
       </main>
 

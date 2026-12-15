@@ -214,9 +214,6 @@ Secure when the proxy sends `X-Forwarded-Proto: https`.
 Push the repo to GitHub and add repository secrets `APP_URL` and `CRON_SECRET`. Any other scheduler
 that can send the Bearer header works too.
 
-**Moving your data in**: Settings → Your data → Export all (JSON) on your local copy, then Import on
-the deployed one (it must be empty).
-
 **Sign-in model (v1)**: one owner password. Sessions last 30 days; changing `APP_PASSWORD` (or
 `AUTH_SECRET`) signs every device out. Share links (`/share/…`) stay public. `npm run dev` never asks
 for a password; a production server without one only runs with `RIFT_LEDGER_OPEN=1` (trusted machine only).
@@ -225,4 +222,4 @@ for a password; a production server without one only runs with `RIFT_LEDGER_OPEN
 
 The checked-in migrations are SQLite SQL. For Postgres, change `provider` in `prisma/schema.prisma`,
 create a fresh baseline (`prisma migrate diff --from-empty --to-schema-datamodel … --script`) into a
-new migrations folder, and `prisma migrate deploy`. Then move data with Export → Import.
+new migrations folder, and `prisma migrate deploy`. Then copy the data across (e.g. with a small Prisma script).

@@ -1,5 +1,5 @@
 import { db } from "@/lib/db";
-import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
+import { getCurrentUserId } from "@/lib/currentUser";
 import { getSettings } from "@/lib/prices/data";
 import { valuationSource } from "@/lib/prices/quote";
 import { SOURCE_LABEL } from "@/lib/domain/enums";
@@ -14,7 +14,7 @@ export const metadata = { title: "Trade" };
 export default async function TradePage() {
   const userId = await getCurrentUserId();
   const settings = await getSettings(db, userId);
-  const source = await valuationSource(db, userId, await isDemoMode());
+  const source = await valuationSource(db, userId);
   const items = await db.tradeListItem.findMany({ where: { userId }, include: { variant: { include: { card: true, set: true } } }, orderBy: { createdAt: "asc" } });
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-6 md:px-8 md:py-8">
