@@ -1,11 +1,13 @@
 import Link from "next/link";
-import type { Prisma } from "@prisma/client";
+import { X } from "lucide-react";
 import { db } from "@/lib/db";
 import { searchCards } from "@/lib/catalog/search";
 import { CardArt, Ticker } from "@/components/cards/bits";
 import { DomainStripe } from "@/components/cards/DomainStripe";
 import { SearchField } from "@/components/cards/SearchField";
 import { DOMAIN_ORDER, domainColor } from "@/config/domains";
+import { CardFilterPanel, RarityGlyph } from "@/components/cards/CardFilterPanel";
+import { activeFilterCount, facetCounts, filterIds, filtersToParams, loadCardIndex, parseCardFilters, STATS, type CardFilters } from "@/lib/catalog/cardFilters";
 import { cn } from "@/lib/ui";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -15,9 +17,13 @@ export const metadata = { title: "Cards" };
 export const dynamic = "force-dynamic";
 
 const PAGE_SIZE = 48;
-const TYPES = ["Legend", "Unit", "Spell", "Gear", "Battlefield", "Rune"];
 
 type SP = Record<string, string | undefined>;
+
+/** /cards with the given filters (keeps the search). */
+function hrefFor(sp: SP, f: CardFilters) {
+  return hrefWith(sp, filtersToParams(f));
+}
 
 function hrefWith(sp: SP, patch: SP) {
   const next = new URLSearchParams();
@@ -32,12 +38,8 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   const q = sp.q?.trim() ?? "";
   const page = Math.max(1, Number(sp.page) || 1);
 
-  const sets = await db.set.findMany({ orderBy: [{ releaseDate: "desc" }, { name: "asc" }] });
-  const where: Prisma.CardWhereInput = {
-    ...(sp.set ? { variants: { some: { set: { code: sp.set } } } } : {}),
-    ...(sp.type ? { type: sp.type } : {}),
-    ...(sp.domain ? { domains: { contains: `|${sp.domain}|` } } : {}),
-  };
+  const filters = parseCardFilters(sp);
+  const [sets, index] = await Promise.all([db.set.findMany({ orderBy: [{ releaseDate: "desc" }, { name: "asc" }], select: { code: true, name: true } }), loadCardIndex(db)]);
   const select = {
     id: true,
     name: true,
@@ -50,28 +52,25 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
     _count: { select: { variants: true } },
   } as const;
 
-  let cards: Prisma.CardGetPayload<{ select: typeof select }>[];
-  let total: number;
+  // Filters run on the in-memory index; a search ranks first and is then filtered (order kept).
+  let pool = index;
+  let ids: string[];
   if (q) {
-    // Ranked typo-tolerant search, then filters applied to the ranked ids (order preserved).
     const ranked = await searchCards(db, q, 200);
-    const rows = await db.card.findMany({ where: { ...where, id: { in: ranked.map((r) => r.id) } }, select });
-    const byId = new Map(rows.map((r) => [r.id, r]));
-    const ordered = ranked.map((r) => byId.get(r.id)).filter((r): r is NonNullable<typeof r> => !!r);
-    total = ordered.length;
-    cards = ordered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+    const byId = new Map(index.map((c) => [c.id, c]));
+    pool = ranked.map((r) => byId.get(r.id)).filter((c): c is NonNullable<typeof c> => !!c);
+    ids = filterIds(pool, filters);
   } else {
-    [total, cards] = await Promise.all([
-      db.card.count({ where }),
-      db.card.findMany({
-        where,
-        select,
-        orderBy: [{ name: "asc" }],
-        skip: (page - 1) * PAGE_SIZE,
-        take: PAGE_SIZE,
-      }),
-    ]);
+    ids = filterIds(index, filters);
   }
+  const facets = facetCounts(pool, filters);
+  const total = ids.length;
+  const pageIds = ids.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
+  const rows = await db.card.findMany({ where: { id: { in: pageIds } }, select });
+  const byId = new Map(rows.map((r) => [r.id, r]));
+  const cards = pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+  const setName = new Map(sets.map((s) => [s.code, s.name]));
+  const chips = activeChips(filters, setName);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const catalogEmpty = sets.length === 0;
 
@@ -99,39 +98,52 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
         <>
           <NewSetBanner />
           <div className="space-y-3">
-            <SearchField defaultValue={q} />
-            <FilterRow label="Set">
-              <Chip href={hrefWith(sp, { set: undefined })} active={!sp.set}>
-                All
-              </Chip>
-              {sets.map((s) => (
-                <Chip key={s.code} href={hrefWith(sp, { set: s.code })} active={sp.set === s.code} title={s.name}>
-                  <span className="num">{s.code}</span>
-                  <span className="hidden text-ink-3 lg:inline">{s.name}</span>
-                </Chip>
+            <div className="flex gap-2">
+              <div className="min-w-0 flex-1">
+                <SearchField defaultValue={q} />
+              </div>
+              <CardFilterPanel key={JSON.stringify(filters)} filters={filters} facets={facets} sets={sets} total={total} />
+            </div>
+            <div className="flex min-w-0 flex-wrap items-center gap-1.5" data-testid="filter-bar">
+              {DOMAIN_ORDER.filter((d) => d !== "Colorless").map((d) => {
+                const on = filters.domain.includes(d);
+                const c = domainColor(d);
+                const next = { ...filters, domain: on ? filters.domain.filter((x) => x !== d) : [...filters.domain, d] };
+                return (
+                  <Link
+                    key={d}
+                    href={hrefFor(sp, next)}
+                    scroll={false}
+                    aria-pressed={on}
+                    title={on ? `Remove ${d}` : `Show ${d} cards`}
+                    className={cn("inline-flex h-8 items-center gap-1.5 rounded-full border px-2.5 text-[13px]", on ? "font-medium" : "border-rule bg-sheet text-ink-2 hover:border-rule-strong")}
+                    style={on ? { borderColor: c.solid, background: c.bg, color: c.fg } : undefined}
+                  >
+                    <span className="size-2.5 rounded-full" style={{ background: c.solid }} aria-hidden />
+                    {d}
+                  </Link>
+                );
+              })}
+              {chips.length > 0 && <span className="mx-1 h-5 w-px bg-rule-strong" aria-hidden />}
+              {chips.map((chip) => (
+                <Link
+                  key={chip.key}
+                  href={hrefFor(sp, chip.without)}
+                  scroll={false}
+                  aria-label={`Remove filter ${chip.label}`}
+                  className="inline-flex h-8 items-center gap-1.5 rounded-full border border-quill/40 bg-quill-tint pr-2 pl-3 text-[13px] font-medium text-quill hover:border-quill"
+                >
+                  {chip.rarity && <RarityGlyph rarity={chip.rarity} size={12} />}
+                  {chip.label}
+                  <X size={13} aria-hidden />
+                </Link>
               ))}
-            </FilterRow>
-            <FilterRow label="Type">
-              <Chip href={hrefWith(sp, { type: undefined })} active={!sp.type}>
-                All
-              </Chip>
-              {TYPES.map((t) => (
-                <Chip key={t} href={hrefWith(sp, { type: t })} active={sp.type === t}>
-                  {t}
-                </Chip>
-              ))}
-            </FilterRow>
-            <FilterRow label="Domain">
-              <Chip href={hrefWith(sp, { domain: undefined })} active={!sp.domain}>
-                All
-              </Chip>
-              {DOMAIN_ORDER.map((d) => (
-                <Chip key={d} href={hrefWith(sp, { domain: d })} active={sp.domain === d}>
-                  <span className="size-2 rounded-full" style={{ background: domainColor(d).solid }} aria-hidden />
-                  {d}
-                </Chip>
-              ))}
-            </FilterRow>
+              {activeFilterCount(filters) > 0 && (
+                <Link href={hrefWith(sp, Object.fromEntries(Object.keys(filtersToParams(filters)).map((k) => [k, undefined])))} scroll={false} className="ml-1 px-1 text-[13px] font-medium text-ink-3 hover:text-ink hover:underline">
+                  Clear all
+                </Link>
+              )}
+            </div>
           </div>
 
           {cards.length === 0 ? (
@@ -184,30 +196,30 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   );
 }
 
-function FilterRow({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <div className="flex min-w-0 items-center gap-3">
-      <span className="eyebrow w-14 shrink-0">{label}</span>
-      <div className="-my-1 flex min-w-0 flex-1 gap-1.5 overflow-x-auto py-1 pr-6 [mask-image:linear-gradient(to_right,black_calc(100%-32px),transparent)] [scrollbar-width:none]">{children}</div>
-    </div>
-  );
+interface ActiveChip {
+  key: string;
+  label: string;
+  rarity?: string;
+  without: CardFilters;
 }
 
-function Chip({ href, active, children, title }: { href: string; active: boolean; children: React.ReactNode; title?: string }) {
-  return (
-    <Link
-      href={href}
-      title={title}
-      aria-current={active ? "true" : undefined}
-      scroll={false}
-      className={cn(
-        "inline-flex h-7 shrink-0 items-center gap-1.5 rounded-full border px-3 text-[13px] whitespace-nowrap",
-        active ? "border-quill bg-quill-tint font-medium text-quill" : "border-rule bg-sheet text-ink-2 hover:border-rule-strong",
-      )}
-    >
-      {children}
-    </Link>
-  );
+/** One removable chip per active choice (domains have their own toggles on the bar). */
+function activeChips(f: CardFilters, setName: Map<string, string>): ActiveChip[] {
+  const out: ActiveChip[] = [];
+  const drop = (k: "type" | "set" | "rarity" | "keyword", v: string) => ({ ...f, [k]: f[k].filter((x) => x !== v) });
+  f.type.forEach((v) => out.push({ key: `type:${v}`, label: v, without: drop("type", v) }));
+  f.set.forEach((v) => out.push({ key: `set:${v}`, label: setName.get(v) ?? v, without: drop("set", v) }));
+  f.rarity.forEach((v) => out.push({ key: `rarity:${v}`, label: v, rarity: v, without: drop("rarity", v) }));
+  f.keyword.forEach((v) => out.push({ key: `kw:${v}`, label: v, without: drop("keyword", v) }));
+  for (const s of STATS) {
+    const r = f[s];
+    if (r.min == null && r.max == null) continue;
+    const name = s[0].toUpperCase() + s.slice(1);
+    const label = r.min != null && r.max != null ? (r.min === r.max ? `${name} ${r.min}` : `${name} ${r.min}–${r.max}`) : r.min != null ? `${name} ${r.min}+` : `${name} ≤ ${r.max}`;
+    out.push({ key: s, label, without: { ...f, [s]: { min: null, max: null } } });
+  }
+  if (f.legal) out.push({ key: "legal", label: f.legal === "standard" ? "Legal in Standard" : "Banned", without: { ...f, legal: null } });
+  return out;
 }
 
 function PageLink({ href, disabled, children }: { href: string; disabled: boolean; children: React.ReactNode }) {

@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — New card filters
+
+- Cards page: a **Filters** button opens a panel (full-screen on phones) with Domain, Type, Set, Rarity, Keyword (searchable), Energy/Power/Might ranges and Legality. Several choices can be picked in each group; every choice shows how many cards it would give, and the button shows the live total ("Show 48 cards").
+- Under the search box: quick domain toggles, one removable chip per active filter, and Clear all. Old single-value links (?type=Unit) still work.
+- Filtering runs on an in-memory index of the catalogue, refreshed after each card sync.
+
 ## 2026-12-15 — No zoom when tapping a field on phones
 
 - On screens under 768px, text fields, search boxes and dropdowns use 16px text, so iPhone Safari no longer zooms in when one is tapped. Pinch-zoom still works.
