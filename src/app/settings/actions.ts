@@ -7,6 +7,7 @@ import { cookies } from "next/headers";
 import { DEMO_COOKIE, getCurrentUserId } from "@/lib/currentUser";
 import { CONDITIONS, CURRENCIES } from "@/lib/domain/enums";
 import { runPriceJob } from "@/lib/prices/job";
+import { syncRiotErrata } from "@/lib/rulings/riotErrata";
 import { syncCatalog } from "@/lib/catalog/sync";
 import { catalogProvider } from "@/lib/providers/catalog";
 
@@ -19,10 +20,11 @@ export interface ActionState {
 export async function runCatalogSync(): Promise<ActionState> {
   try {
     const r = await syncCatalog(db, catalogProvider());
+    const errata = await syncRiotErrata(db).catch(() => null);
     revalidatePath("/", "layout");
     return {
       ok: true,
-      message: `Synced ${r.sets} sets, ${r.cards.toLocaleString("en-US")} cards and ${r.variants.toLocaleString("en-US")} printings.`,
+      message: `Synced ${r.sets} sets, ${r.cards.toLocaleString("en-US")} cards and ${r.variants.toLocaleString("en-US")} printings.${errata ? ` ${errata.recorded} new official errata.` : " Couldn't reach Riot's news for errata this time."}`,
     };
   } catch (e) {
     return { ok: false, message: `Sync failed: ${(e as Error).message}` };

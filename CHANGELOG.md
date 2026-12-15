@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — Official errata from Riot, deck page side panels stacked
+
+- **Errata & bans → Errata** now lists Riot's official errata: the daily card sync (and Settings → Sync now) reads every errata post on playriftbound.com (Origins, Spiritforged, Unleashed, Vendetta, Radiance — 67 cards today) and saves each card's before/after text, dated when Riot published it. Grouped by post, with a link to Riot's article. New posts are picked up automatically.
+- Ban list re-checked against Riot's ban posts; "The Dreaming Tree" is listed as Riot names it ("Dreaming Tree"), and name matching ignores a leading "The".
+
+- On the deck page, **Versions** and **Export & share** now sit directly under Cost in the right-hand column instead of in a separate row below the cards, which left a large empty gap. The value chart and match log use the full width underneath.
+
 ## 2026-12-15 — Renamed to Niwarift
 
 No schema changes.

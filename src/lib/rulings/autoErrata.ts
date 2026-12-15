@@ -44,6 +44,12 @@ export async function recordAutoErrata(db: PrismaClient, changes: TextChange[], 
     // Don't record the same change twice (e.g. a sync re-run after a partial failure).
     const dup = await db.rulingEvent.findFirst({ where: { type: "ERRATA", newText: c.newText, cards: { some: { cardId: c.cardId } } }, select: { id: true } });
     if (dup) continue;
+    // Riot's own errata for this card (read from their news) already covers the change.
+    const official = await db.rulingEvent.findFirst({
+      where: { type: "ERRATA", sourceUrl: { not: null }, cards: { some: { cardId: c.cardId } }, effectiveOn: { gte: new Date(now.getTime() - 120 * 86_400_000) } },
+      select: { id: true },
+    });
+    if (official) continue;
     await db.rulingEvent.create({
       data: { type: "ERRATA", title: c.name, effectiveOn: day, summary: AUTO_ERRATA_SUMMARY, oldText: c.oldText, newText: c.newText, cards: { create: [{ cardId: c.cardId }] } },
     });

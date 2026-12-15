@@ -1,10 +1,11 @@
 import Link from "next/link";
-import { Ban, FileDiff } from "lucide-react";
+import { Ban, ExternalLink, FileDiff } from "lucide-react";
 import { db } from "@/lib/db";
 import { dayKey } from "@/config/app";
 import { banKey } from "@/config/banList";
 import { loadCurrentBans } from "@/lib/decks/data";
 import { RULING_LABEL, type RulingType } from "@/lib/rulings/service";
+import { AUTO_ERRATA_SUMMARY } from "@/lib/rulings/autoErrata";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { CardArt } from "@/components/cards/bits";
 import { ErrataDiff } from "@/components/cards/ErrataDiff";
@@ -31,9 +32,9 @@ export default async function RulingsPage({ searchParams }: { searchParams: Prom
     loadCurrentBans(db),
     db.rulingEvent.findMany({
       where: { type: "ERRATA" },
-      orderBy: [{ effectiveOn: "desc" }, { createdAt: "desc" }],
+      orderBy: [{ effectiveOn: "desc" }, { createdAt: "asc" }],
       include: { cards: { include: { card: { select: { id: true, name: true, type: true, imageUrl: true, orientation: true } } } } },
-      take: 200,
+      take: 500,
     }),
     db.rulingEvent.findMany({ where: { type: { in: ["UNBAN", "ROTATION"] } }, orderBy: [{ effectiveOn: "desc" }, { createdAt: "desc" }], take: 50 }),
   ]);
@@ -46,9 +47,21 @@ export default async function RulingsPage({ searchParams }: { searchParams: Prom
   for (const b of bans) waves.set(b.since, [...(waves.get(b.since) ?? []), b]);
   const waveList = [...waves.entries()].sort((a, b) => b[0].localeCompare(a[0]));
 
+  // Errata grouped by Riot's post (newest first); ones found by the card sync are grouped by day.
+  const groupMap = new Map<string, { key: string; title: string; url: string | null; day: string; items: typeof errata }>();
+  for (const r of errata) {
+    const day = dayKey(r.effectiveOn);
+    const key = r.sourceUrl ?? (r.summary === AUTO_ERRATA_SUMMARY ? `auto-${day}` : `entered-${r.id}`);
+    const title = r.sourceUrl ? (r.summary ?? "Riot errata") : r.summary === AUTO_ERRATA_SUMMARY ? "Spotted in the daily card update" : r.title;
+    const g = groupMap.get(key) ?? { key, title, url: r.sourceUrl, day, items: [] };
+    g.items.push(r);
+    groupMap.set(key, g);
+  }
+  const errataGroups = [...groupMap.values()].sort((a, b) => b.day.localeCompare(a.day));
+
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 md:px-8 md:py-8">
-      <PageHeader title="Errata & bans" description="Updated automatically. Bans follow Riot's official Standard ban list; errata appear when a card's wording changes in the daily card update." />
+      <PageHeader title="Errata & bans" description="Updated automatically. Bans follow Riot's official Standard ban list; errata are read from Riot's errata posts during the daily card update." />
 
       <nav aria-label="Show" className="mb-6 inline-flex rounded-[var(--radius-control)] border border-rule bg-inset p-0.5 text-sm">
         {TABS.map((t) => (
@@ -122,40 +135,58 @@ export default async function RulingsPage({ searchParams }: { searchParams: Prom
           <p className="mb-4 text-sm text-ink-3">Wording changes, newest first. Removed words are struck through; added words are underlined.</p>
           {errata.length === 0 ? (
             <p className="rounded-[var(--radius-panel)] border border-dashed border-rule-strong px-4 py-6 text-center text-sm text-ink-3">
-              No errata yet. When a card&apos;s wording changes in the daily card update, it appears here with the old and new text.
+              No errata yet. They&apos;re read from Riot&apos;s errata posts during the daily card update (or Settings → Sync now).
             </p>
           ) : (
-            <ul className="space-y-3">
-              {errata.map((r) => {
-                const c = r.cards[0]?.card;
-                return (
-                  <li key={r.id} className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" data-testid="errata-item">
-                    <div className="mb-3 flex items-start gap-3">
-                      {c && (
-                        <Link href={`/cards/${c.id}`} className="w-12 shrink-0">
-                          <CardArt src={c.imageUrl} alt="" landscape={c.orientation === "landscape"} className="rounded-[4px]" />
-                        </Link>
-                      )}
-                      <div className="min-w-0 flex-1">
-                        <p className="num text-xs text-ink-3">{fmtDay(dayKey(r.effectiveOn))}</p>
-                        {c ? (
-                          <Link href={`/cards/${c.id}`} className="font-medium hover:text-quill">
-                            {c.name}
-                          </Link>
-                        ) : (
-                          <p className="font-medium">{r.title}</p>
-                        )}
-                        {c && <p className="text-xs text-ink-3">{c.type}</p>}
-                      </div>
-                      <Link href={`/rulings/${r.id}`} className="shrink-0 text-xs text-quill hover:underline">
-                        Details
-                      </Link>
-                    </div>
-                    {r.newText ? <ErrataDiff oldText={r.oldText ?? ""} newText={r.newText} /> : r.summary && <p className="text-sm text-ink-2">{r.summary}</p>}
-                  </li>
-                );
-              })}
-            </ul>
+            <div className="space-y-8">
+              {errataGroups.map((g) => (
+                <div key={g.key} data-testid="errata-group">
+                  <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    <h3 className="text-sm font-semibold">
+                      {g.title}
+                      <span className="num ml-2 font-normal text-ink-3">
+                        {fmtDay(g.day)} · {g.items.length} {g.items.length === 1 ? "card" : "cards"}
+                      </span>
+                    </h3>
+                    {g.url && (
+                      <a href={g.url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-xs text-quill hover:underline">
+                        Riot&apos;s post <ExternalLink size={12} aria-hidden />
+                      </a>
+                    )}
+                  </div>
+                  <ul className="space-y-3">
+                    {g.items.map((r) => {
+                      const c = r.cards[0]?.card;
+                      return (
+                        <li key={r.id} className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-4" data-testid="errata-item">
+                          <div className="mb-3 flex items-start gap-3">
+                            {c && (
+                              <Link href={`/cards/${c.id}`} className="w-12 shrink-0">
+                                <CardArt src={c.imageUrl} alt="" landscape={c.orientation === "landscape"} className="rounded-[4px]" />
+                              </Link>
+                            )}
+                            <div className="min-w-0 flex-1">
+                              {c ? (
+                                <Link href={`/cards/${c.id}`} className="font-medium hover:text-quill">
+                                  {c.name}
+                                </Link>
+                              ) : (
+                                <p className="font-medium">{r.title}</p>
+                              )}
+                              {c && <p className="text-xs text-ink-3">{c.type}</p>}
+                            </div>
+                            <Link href={`/rulings/${r.id}`} className="shrink-0 text-xs text-quill hover:underline">
+                              Details
+                            </Link>
+                          </div>
+                          {r.newText ? <ErrataDiff oldText={r.oldText ?? ""} newText={r.newText} /> : r.summary && <p className="text-sm text-ink-2">{r.summary}</p>}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </div>
           )}
         </section>
       )}

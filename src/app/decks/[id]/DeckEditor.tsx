@@ -30,6 +30,8 @@ interface Props {
   currency: string;
   sourceLabel: string;
   notices: { errata: { date: string; count: number }[]; rotation: { date: string; label: string; cards: number } | null };
+  /** More panels (versions, export) shown at the bottom of the right-hand column. */
+  sidePanels?: React.ReactNode;
 }
 
 const TARGET: Partial<Record<Section, string>> = {
@@ -444,6 +446,7 @@ export function DeckEditor(p: Props) {
               </details>
             )}
           </Panel>
+          {p.sidePanels}
         </aside>
       </div>
     </div>
