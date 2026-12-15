@@ -69,11 +69,17 @@ export default async function TournamentDeckPage({ params }: Params) {
   const canPrice = !!fx.table[display];
   const [cards, pricing, banned] = await Promise.all([
     loadDeckCards(db, cardIds),
-    canPrice ? loadDeckPricing(db, userId, cardIds, settings.defaultValuationSource, fx.table, display) : Promise.resolve(new Map()),
+    loadDeckPricing(db, userId, cardIds, settings.defaultValuationSource, fx.table, display), // also the printings' pictures
     loadBannedNames(db),
   ]);
   const cost = costDeck(lines, new Map(), pricing);
   const unitOf = new Map(cost.lines.map((l) => [l.cardId, l.normal?.unit ?? null]));
+  // Pictures live on printings; many cards have none of their own (same rule as the deck editor).
+  const imageOf = (cardId: string) => {
+    const p = pricing.get(cardId);
+    const def = p?.variants.find((v) => v.variantId === p.defaultVariantId && v.imageUrl) ?? p?.variants.find((v) => v.imageUrl);
+    return def?.imageUrl ?? cards.get(cardId)?.imageUrl ?? null;
+  };
   const v = validateDeck(lines, cards, { today: dayKey(), bannedNames: banned });
   const legendLine = lines.find((l) => l.section === "LEGEND");
   const legendName = (legendLine && cards.get(legendLine.cardId)?.name) ?? deck.legend ?? s?.legend ?? "Tournament deck";
@@ -143,7 +149,7 @@ export default async function TournamentDeckPage({ params }: Params) {
                     <li key={`${section}-${l.cardId}`} className="flex items-center gap-3 border-b border-rule-soft py-1.5 last:border-b-0">
                       <span className="num w-5 shrink-0 text-right text-ink-2">{l.quantity}</span>
                       <span className={cn("w-7 shrink-0", landscape && "w-9")}>
-                        <CardArt src={c?.imageUrl ?? null} alt="" landscape={landscape} className="rounded-[2px]" />
+                        <CardArt src={imageOf(l.cardId)} alt="" landscape={landscape} className="rounded-[2px]" />
                       </span>
                       <Link href={`/cards/${l.cardId}`} className="min-w-0 flex-1 truncate hover:text-quill">
                         {c?.name ?? "Unknown card"}
