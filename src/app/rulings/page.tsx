@@ -100,7 +100,7 @@ export default async function RulingsPage({ searchParams }: { searchParams: Prom
                         <>
                           <span className="relative block">
                             <CardArt src={c?.imageUrl ?? null} alt="" landscape={c?.orientation === "landscape"} className="rounded-[6px]" />
-                            <span className="absolute top-1 left-1 rounded-full bg-loss px-1.5 py-px text-[9px] font-semibold text-white">Banned</span>
+                            <span className="absolute top-1 left-1 rounded-full bg-loss px-1.5 py-px text-[9px] font-semibold text-paper">Banned</span>
                           </span>
                           <span className="mt-1 block text-xs leading-snug font-medium">{c?.name ?? b.name}</span>
                           {c && <span className="block text-[11px] text-ink-3">{c.type}</span>}

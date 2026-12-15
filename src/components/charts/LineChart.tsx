@@ -7,7 +7,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ColorType, createChart, LineSeries, LineStyle, CrosshairMode, type IChartApi, type ISeriesApi, type Time } from "lightweight-charts";
 import { formatMoney } from "@/lib/money/money";
 import { addDays } from "@/config/app";
-import { AXIS_TEXT, GRID_COLOR } from "@/config/chartColors";
+import { AXIS_TEXT, DARK_AXIS_TEXT, DARK_GRID_COLOR, darkSeriesColor, GRID_COLOR } from "@/config/chartColors";
+import { useIsDark } from "@/components/shell/useIsDark";
 import { cn } from "@/lib/ui";
 
 export interface LineSeriesInput {
@@ -48,6 +49,8 @@ export function LineChart({
   const chartRef = useRef<IChartApi | null>(null);
   const seriesRefs = useRef<Map<string, ISeriesApi<"Line">>>(new Map());
   const [range, setRange] = useState<RangeKey>(defaultRange);
+  const dark = useIsDark();
+  const tone = (c: string) => (dark ? darkSeriesColor(c) : c);
   const [hover, setHover] = useState<{ day: string; x: number; values: { id: string; value: number }[] } | null>(null);
 
   const visible = useMemo(() => {
@@ -63,13 +66,13 @@ export function LineChart({
     const chart = createChart(box.current, {
       height,
       autoSize: true,
-      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: AXIS_TEXT, fontFamily: "var(--font-plex-mono), monospace", fontSize: 11, attributionLogo: false },
-      grid: { vertLines: { visible: false }, horzLines: { color: GRID_COLOR } },
+      layout: { background: { type: ColorType.Solid, color: "transparent" }, textColor: dark ? DARK_AXIS_TEXT : AXIS_TEXT, fontFamily: "var(--font-plex-mono), monospace", fontSize: 11, attributionLogo: false },
+      grid: { vertLines: { visible: false }, horzLines: { color: dark ? DARK_GRID_COLOR : GRID_COLOR } },
       rightPriceScale: { borderVisible: false, scaleMargins: { top: 0.12, bottom: 0.08 } },
       timeScale: { borderVisible: false, fixLeftEdge: true, fixRightEdge: true, lockVisibleTimeRangeOnResize: true },
       crosshair: {
         mode: CrosshairMode.Magnet,
-        vertLine: { color: "rgba(22,24,29,0.25)", width: 1, style: LineStyle.Solid, labelVisible: false },
+        vertLine: { color: dark ? "rgba(255,255,255,0.3)" : "rgba(22,24,29,0.25)", width: 1, style: LineStyle.Solid, labelVisible: false },
         horzLine: { visible: false, labelVisible: false },
       },
       localization: { priceFormatter: (v: number) => formatMoney(Math.round(v * 100), currency, { compact: true }) },
@@ -95,7 +98,7 @@ export function LineChart({
       chartRef.current = null;
       refs.clear();
     };
-  }, [height, currency]);
+  }, [height, currency, dark]);
 
   useEffect(() => {
     const chart = chartRef.current;
@@ -104,13 +107,13 @@ export function LineChart({
     seriesRefs.current.clear();
     for (const s of visible) {
       const line = chart.addSeries(LineSeries, {
-        color: s.color,
+        color: tone(s.color),
         lineWidth: 2,
         lineStyle: s.dashed ? LineStyle.Dashed : LineStyle.Solid,
         priceLineVisible: false,
         lastValueVisible: true, // direct label on the axis (relief for low-contrast hues)
         crosshairMarkerRadius: 4,
-        crosshairMarkerBorderColor: "#ffffff",
+        crosshairMarkerBorderColor: dark ? "#181b21" : "#ffffff",
         crosshairMarkerBorderWidth: 2,
         pointMarkersVisible: s.points.length < 3, // a lone point needs a visible mark
         pointMarkersRadius: 4,
@@ -120,7 +123,8 @@ export function LineChart({
       seriesRefs.current.set(s.id, line);
     }
     chart.timeScale().fitContent();
-  }, [visible]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tone() follows `dark`, listed
+  }, [visible, dark]);
 
   const names = new Map(series.map((s) => [s.id, s]));
 
@@ -131,7 +135,7 @@ export function LineChart({
           {series.map((s) => (
             <li key={s.id} className="flex items-center gap-1.5">
               <svg width="16" height="8" aria-hidden>
-                <line x1="0" y1="4" x2="16" y2="4" stroke={s.color} strokeWidth="2" strokeDasharray={s.dashed ? "4 3" : undefined} />
+                <line x1="0" y1="4" x2="16" y2="4" stroke={tone(s.color)} strokeWidth="2" strokeDasharray={s.dashed ? "4 3" : undefined} />
               </svg>
               {s.name}
             </li>
@@ -166,7 +170,7 @@ export function LineChart({
             {hover.values.map((v) => (
               <p key={v.id} className="flex items-center justify-between gap-4">
                 <span className="flex items-center gap-1.5 text-ink-2">
-                  <span className="inline-block h-0.5 w-3" style={{ background: names.get(v.id)?.color }} aria-hidden />
+                  <span className="inline-block h-0.5 w-3" style={{ background: tone(names.get(v.id)?.color ?? "") }} aria-hidden />
                   {names.get(v.id)?.name}
                 </span>
                 <span className="num font-medium text-ink">{formatMoney(v.value, currency)}</span>

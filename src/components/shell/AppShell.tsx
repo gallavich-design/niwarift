@@ -3,6 +3,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { LogIn, MoreHorizontal, Search, UserRound } from "lucide-react";
+import { ThemeSwitcher } from "@/components/shell/ThemeSwitcher";
+import type { Theme } from "@/lib/theme";
 import { Suspense, useState } from "react";
 import { cn } from "@/lib/ui";
 import { NAV } from "./nav";
@@ -14,7 +16,7 @@ export interface ShellUser {
   email: string | null;
 }
 
-export function AppShell({ children, user }: { children: React.ReactNode; user: ShellUser | null }) {
+export function AppShell({ children, user, theme }: { children: React.ReactNode; user: ShellUser | null; theme: Theme }) {
   const pathname = usePathname();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
@@ -72,6 +74,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
           </ul>
         </nav>
         <div className="border-t border-rule p-3" data-testid="account-rail">
+          <ThemeSwitcher initial={theme} className="mb-3" />
           {user ? (
             <Link href="/settings#account" className="flex items-center gap-2.5 rounded-[var(--radius-control)] px-2 py-1.5 hover:bg-hover">
               <Avatar user={user} />
@@ -82,7 +85,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             </Link>
           ) : (
             <div className="grid gap-2">
-              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="flex h-9 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-quill text-sm font-medium text-white hover:bg-quill/90">
+              <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="flex h-9 items-center justify-center gap-2 rounded-[var(--radius-control)] bg-quill text-sm font-medium text-quill-ink hover:bg-quill/90">
                 <LogIn size={15} aria-hidden /> Log in
               </Link>
               <Link href={`/register?next=${encodeURIComponent(pathname)}`} className="flex h-9 items-center justify-center rounded-[var(--radius-control)] border border-rule-strong bg-sheet text-sm font-medium hover:bg-hover">
@@ -110,7 +113,7 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
             <Avatar user={user} />
           </Link>
         ) : (
-          <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="inline-flex h-8 items-center rounded-[var(--radius-control)] bg-quill px-3 text-sm font-medium text-white" data-testid="mobile-login">
+          <Link href={`/login?next=${encodeURIComponent(pathname)}`} className="inline-flex h-8 items-center rounded-[var(--radius-control)] bg-quill px-3 text-sm font-medium text-quill-ink" data-testid="mobile-login">
             Log in
           </Link>
         )}
@@ -142,6 +145,10 @@ export function AppShell({ children, user }: { children: React.ReactNode; user: 
                 );
               })}
             </ul>
+            <div className="mt-2 flex items-center gap-3 border-t border-rule px-3 pt-2">
+              <span className="text-sm text-ink-2">Theme</span>
+              <ThemeSwitcher initial={theme} showLabels className="flex-1" />
+            </div>
           </div>
         )}
         <ul className="grid grid-cols-5">

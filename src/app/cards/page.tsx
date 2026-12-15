@@ -176,7 +176,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                       {prices.has(c.id) && (
                         <span
                           className={cn(
-                            "num absolute bottom-[6%] left-[5%] rounded-full bg-ink/80 font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-[2px]",
+                            "num absolute bottom-[6%] left-[5%] rounded-full bg-black/75 font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-[2px]",
                             size <= 1 ? "px-1.5 py-px text-[10px]" : size === 2 ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs",
                           )}
                           data-testid="card-price"

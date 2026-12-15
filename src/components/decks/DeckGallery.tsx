@@ -81,7 +81,7 @@ export function DeckGallery({ lines, cards, owned, edit, issues, printings, form
             <span className="absolute inset-0 grid place-items-center p-2 text-center text-xs text-ink-2">{c.name}</span>
           )}
           {picked && (
-            <span className="absolute top-1.5 right-1.5 rounded-[4px] bg-ink/85 px-1.5 py-0.5 text-[10px] font-semibold text-white" data-testid="printing-badge">
+            <span className="absolute top-1.5 right-1.5 rounded-[4px] bg-black/80 px-1.5 py-0.5 text-[10px] font-semibold text-white" data-testid="printing-badge">
               {[artName(pr?.art), pr?.finish === "FOIL" ? "Foil" : null].filter(Boolean).join(" · ")}
             </span>
           )}
@@ -257,7 +257,7 @@ export function CardDialog({ line, card: c, owned, edit, issue, cardLinks, print
                           className={cn("relative block w-[54px] overflow-hidden rounded-[6px] bg-inset ring-1 ring-rule", c.orientation === "landscape" ? "aspect-[1039/744] w-[76px]" : "aspect-[744/1039]", on && "ring-2 ring-quill")}
                         >
                           {v.imageUrl && <FramedImage src={v.imageUrl} alt="" landscape={c.orientation === "landscape"} width={120} missingLabel={`${v.number ?? ""} no picture`} />}
-                          {on && <span className="absolute inset-x-0 bottom-0 bg-quill py-px text-center text-[9px] font-semibold text-white">In deck</span>}
+                          {on && <span className="absolute inset-x-0 bottom-0 bg-quill py-px text-center text-[9px] font-semibold text-quill-ink">In deck</span>}
                         </button>
                       </li>
                     );
