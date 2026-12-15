@@ -1,12 +1,12 @@
-// Matches a TopDeck.gg decklist against the card catalogue. TopDeck gives each entry a collector code
-// ("OGN-001", "OGS-019a"); that is tried first, then the card's name, the same way pasted decklists are
+// Matches a tournament decklist against the card catalogue. BoundRift gives each entry a collector code
+// ("OGN-001", "RAD-003"); that is tried first, then the card's name, the same way pasted decklists are
 // matched. Anything left over is returned so the deck page can ask about it.
 
 import type { PrismaClient } from "@prisma/client";
 import { getSearchIndex } from "@/lib/catalog/search";
 import { matchName, sectionFor, type UnrecognizedLine } from "@/lib/decks/resolve";
 import type { DeckLine } from "@/lib/decks/types";
-import type { DeckEntry, Standing, Zone } from "./topdeck";
+import type { DeckEntry, DeckZones, Zone } from "./boundrift";
 
 export const ZONE_ORDER: Zone[] = ["LEGEND", "CHAMPION", "MAIN", "BATTLEFIELDS", "RUNES", "SIDEBOARD"];
 
@@ -28,7 +28,7 @@ export function splitCode(code: string | null): { set: string; number: number } 
 
 /** Pure matching step: code lookup first, name lookup second. */
 export function resolveEntries(
-  deck: NonNullable<Standing["deck"]>,
+  deck: DeckZones,
   byCode: (code: string | null) => CodeHit | null,
   byName: (name: string) => ({ cardId: string; type: string } | { suggestions: { cardId: string; name: string }[] }),
 ): ResolvedDeck {
@@ -53,7 +53,7 @@ export function resolveEntries(
   return { lines: [...merged.values()], unrecognized };
 }
 
-export async function resolveTopdeckDeck(db: PrismaClient, deck: NonNullable<Standing["deck"]>): Promise<ResolvedDeck> {
+export async function resolveTournamentDeck(db: PrismaClient, deck: DeckZones): Promise<ResolvedDeck> {
   const entries = Object.values(deck).flat();
   const wanted = entries.map((e) => splitCode(e.code)).filter((c): c is NonNullable<typeof c> => !!c);
   const rows = wanted.length

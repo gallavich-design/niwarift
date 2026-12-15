@@ -1,11 +1,16 @@
 # Changelog
 
+## 2026-12-15 — Tournaments now come from BoundRift
+
+- The **Tournaments** screen reads BoundRift's public API instead of TopDeck.gg. BoundRift gathers events from Riot's PlayRiftbound platform, UVS Games, TopDeck.gg and China's official events, so the list is current (TopDeck.gg only held the few events organisers ran there). No API key is needed; the `TOPDECK_API_KEY` secret is no longer used and can be deleted.
+- **Events:** the last 60 days of featured events (BoundRift's picks plus every 100+ player event), with type (Regional, Showdown, Skirmish …), platform and a live marker. Search finds any event by name or city; filter by type and size.
+- **Top decks:** top-8 finishes with a published list, filterable by Legend and event size.
+- **Event page:** standings with Legend and record, links to BoundRift and the organiser's page. PlayRiftbound events publish no decklists, so they show standings only, and the page says so.
+- **Deck page and Import to my decks** work as before. Imported decks link back to the event on BoundRift.
+
 ## 2026-12-15 — Tournament decks from TopDeck.gg
 
-- New **Tournaments** screen (under More on phones): Riftbound Constructed events from the last 60 days, from TopDeck.gg's API. Filter by event name or place and by size; **Top decks** lists the top-cut finishes (top 8 when an event had no cut) and filters by Legend.
-- Each event shows its standings, with each player's Legend and record; **View deck** opens the list with card pictures, prices, deck value and whether it's legal today.
-- **Import to my decks** saves the list as a new deck (named after the Legend, player and event, with the event in the notes). Cards are matched by collector code, then by name; anything not in the catalogue is left for you to match on the deck page.
-- Needs a free TopDeck.gg API key in the `TOPDECK_API_KEY` secret (GitHub repository secret; the deploy passes it to Fly). Without it the screen explains how to add one. Results are kept in memory for 3 hours. "Data provided by TopDeck.gg" is shown on every page, as their terms require.
+- First version of the Tournaments screen, reading TopDeck.gg's API (replaced the same day, above).
 
 No schema changes.
 

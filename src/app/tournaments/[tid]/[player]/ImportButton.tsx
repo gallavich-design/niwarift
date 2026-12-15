@@ -6,7 +6,7 @@ import { Download } from "lucide-react";
 import { Button } from "@/components/ui/Button";
 import { importTournamentDeck } from "@/app/decks/actions";
 
-export function ImportButton({ tid, playerId }: { tid: string; playerId: string }) {
+export function ImportButton({ eventId, playerId }: { eventId: string; playerId: string }) {
   const router = useRouter();
   const [pending, start] = useTransition();
   const [msg, setMsg] = useState<string | null>(null);
@@ -18,7 +18,7 @@ export function ImportButton({ tid, playerId }: { tid: string; playerId: string 
         onClick={() =>
           start(async () => {
             setMsg(null);
-            const r = await importTournamentDeck({ tid, playerId });
+            const r = await importTournamentDeck({ eventId, playerId });
             if (r.ok) router.push(`/decks/${r.data.deckId}`);
             else setMsg(r.message);
           })

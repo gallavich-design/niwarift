@@ -10,11 +10,11 @@ import { costDeck } from "@/lib/decks/cost";
 import { validateDeck } from "@/lib/decks/validate";
 import { SECTION_LABEL, type Section } from "@/lib/decks/types";
 import { formatMoney } from "@/lib/money/money";
-import { getTournament, topdeckKey, TopdeckError } from "@/lib/tournaments/topdeck";
-import { resolveTopdeckDeck } from "@/lib/tournaments/resolve";
+import { BoundriftError, getDeck, getEvent } from "@/lib/tournaments/boundrift";
+import { resolveTournamentDeck } from "@/lib/tournaments/resolve";
 import { CardArt } from "@/components/cards/bits";
 import { PageHeader } from "@/components/ui/PageHeader";
-import { fmtDate, NoKeyNotice, recordOf, TopdeckCredit, TournamentNotice } from "@/components/tournaments/bits";
+import { fmtDate, recordOf, SourceCredit, TournamentNotice } from "@/components/tournaments/bits";
 import { cn } from "@/lib/ui";
 import { ImportButton } from "./ImportButton";
 
@@ -23,53 +23,45 @@ export const dynamic = "force-dynamic";
 type Params = { params: Promise<{ tid: string; player: string }> };
 const ORDER: Section[] = ["LEGEND", "CHAMPION", "MAIN", "BATTLEFIELDS", "RUNES", "SIDEBOARD"];
 
+async function load(eventId: string, playerId: string) {
+  try {
+    const [ev, deck] = await Promise.all([getEvent(eventId), getDeck(eventId, playerId)]);
+    return { ev, deck, error: null };
+  } catch (e) {
+    return { ev: null, deck: null, error: e instanceof BoundriftError ? e.message : "Couldn't load this deck." };
+  }
+}
+
 export async function generateMetadata({ params }: Params) {
   const { tid, player } = await params;
-  if (!topdeckKey()) return { title: "Tournament deck" };
-  try {
-    const t = await getTournament(tid);
-    const s = t?.standings.find((x) => x.id === decodeURIComponent(player));
-    return { title: s ? `${s.legend ?? "Deck"} · ${s.name}` : "Tournament deck" };
-  } catch {
-    return { title: "Tournament deck" };
-  }
+  const { ev, deck } = await load(tid, player);
+  const s = ev?.standings.find((x) => x.playerId === player);
+  return { title: deck ? `${deck.legend ?? s?.legend ?? "Deck"}${s ? ` · ${s.name}` : ""}` : "Tournament deck" };
 }
 
 export default async function TournamentDeckPage({ params }: Params) {
   const { tid, player } = await params;
-  const playerId = decodeURIComponent(player);
   const wrap = (body: React.ReactNode) => <div className="mx-auto max-w-[1080px] px-4 py-6 md:px-8 md:py-8">{body}</div>;
-  if (!topdeckKey())
+  const { ev, deck, error } = await load(tid, player);
+  if (error)
     return wrap(
       <>
-        <BackLink href="/tournaments" label="Tournaments" />
-        <NoKeyNotice />
+        <BackLink href={`/tournaments/${tid}`} label="Event" />
+        <TournamentNotice title="Tournament data isn't available right now">{error}</TournamentNotice>
       </>,
     );
-
-  let t;
-  try {
-    t = await getTournament(tid);
-  } catch (e) {
+  if (!ev) notFound();
+  const s = ev.standings.find((x) => x.playerId === player);
+  if (!deck)
     return wrap(
       <>
-        <BackLink href="/tournaments" label="Tournaments" />
-        <TournamentNotice title="Tournament data isn't available right now">{e instanceof TopdeckError ? e.message : "Couldn't reach TopDeck.gg."}</TournamentNotice>
-      </>,
-    );
-  }
-  const s = t?.standings.find((x) => x.id === playerId);
-  if (!t || !s) notFound();
-  if (!s.deck)
-    return wrap(
-      <>
-        <BackLink href={`/tournaments/${t.tid}`} label={t.name} />
-        <TournamentNotice title={`${s.name} has no published decklist`} />
+        <BackLink href={`/tournaments/${ev.id}`} label={ev.name} />
+        <TournamentNotice title={`${s?.name ?? "This player"} has no published decklist`} />
       </>,
     );
 
   const userId = await getCurrentUserId();
-  const { lines, unrecognized } = await resolveTopdeckDeck(db, s.deck);
+  const { lines, unrecognized } = await resolveTournamentDeck(db, deck.zones);
   const cardIds = [...new Set(lines.map((l) => l.cardId))];
   const settings = await getSettings(db, userId);
   const fx = await getFx(db, settings.fxOverrides);
@@ -84,20 +76,25 @@ export default async function TournamentDeckPage({ params }: Params) {
   const unitOf = new Map(cost.lines.map((l) => [l.cardId, l.normal?.unit ?? null]));
   const v = validateDeck(lines, cards, { today: dayKey(), bannedNames: banned });
   const legendLine = lines.find((l) => l.section === "LEGEND");
-  const legendName = (legendLine && cards.get(legendLine.cardId)?.name) ?? s.legend ?? "Tournament deck";
+  const legendName = (legendLine && cards.get(legendLine.cardId)?.name) ?? deck.legend ?? s?.legend ?? "Tournament deck";
   const copies = lines.filter((l) => l.section !== "SIDEBOARD").reduce((n, l) => n + l.quantity, 0);
 
   return wrap(
     <>
-      <BackLink href={`/tournaments/${t.tid}`} label={t.name} />
+      <BackLink href={`/tournaments/${ev.id}`} label={ev.name} />
       <PageHeader
         title={legendName}
         description={
           <>
-            {s.name} · <span className="num">#{s.rank}</span> of <span className="num">{t.standings.length}</span> · <span className="num">{recordOf(s)}</span> · {t.name}, <span className="num">{fmtDate(t.startDate)}</span>
+            {s ? (
+              <>
+                {s.name} · <span className="num">#{s.rank}</span> of <span className="num">{ev.standings.length}</span> · <span className="num">{recordOf(s)}</span> ·{" "}
+              </>
+            ) : null}
+            {ev.name}, <span className="num">{fmtDate(ev.start)}</span>
           </>
         }
-        actions={<ImportButton tid={t.tid} playerId={s.id} />}
+        actions={<ImportButton eventId={ev.id} playerId={player} />}
       />
 
       <div className="mb-6 grid gap-3 sm:grid-cols-3">
@@ -163,7 +160,7 @@ export default async function TournamentDeckPage({ params }: Params) {
       <p className="mt-6 text-xs text-ink-3">
         <span className="num">{copies}</span> cards, not counting the sideboard. Prices are for each card&apos;s standard printing.
       </p>
-      <TopdeckCredit />
+      <SourceCredit />
     </>,
   );
 }
