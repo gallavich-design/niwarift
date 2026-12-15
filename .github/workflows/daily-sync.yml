@@ -1,4 +1,4 @@
-# Daily card + price refresh for a deployed Rift Ledger.
+# Daily card + price refresh for a deployed Niwarift.
 # Uses the CRON_SECRET secret, and APP_URL (secret) or, if unset, https://<FLY_APP variable>.fly.dev.
 # Skipped until CRON_SECRET is set.
 name: Daily sync

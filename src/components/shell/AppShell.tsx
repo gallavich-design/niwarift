@@ -31,7 +31,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-rule md:flex">
         <div className="flex h-14 items-center gap-2 px-5">
           <LedgerMark />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">Rift Ledger</span>
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">Niwarift</span>
         </div>
         <div className="px-3 pb-3">
           <button
@@ -72,7 +72,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
       {/* Mobile top bar */}
       <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-rule bg-paper/95 px-4 backdrop-blur md:hidden">
         <LedgerMark />
-        <span className="flex-1 text-[15px] font-semibold">Rift Ledger</span>
+        <span className="flex-1 text-[15px] font-semibold">Niwarift</span>
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}

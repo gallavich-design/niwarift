@@ -2,7 +2,7 @@ import { Slot } from "@radix-ui/react-slot";
 import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/ui";
 
-// shadcn/ui-style button, restyled to Rift Ledger tokens.
+// shadcn/ui-style button, restyled to Niwarift tokens.
 const button = cva(
   "inline-flex shrink-0 items-center justify-center gap-2 rounded-[var(--radius-control)] font-medium whitespace-nowrap transition-colors duration-150 disabled:pointer-events-none disabled:opacity-50",
   {

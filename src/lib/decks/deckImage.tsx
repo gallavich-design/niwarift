@@ -149,7 +149,7 @@ export async function renderDeckImage(input: DeckImageInput): Promise<ImageRespo
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", height: FOOTER, fontSize: 20, color: pal.ink3 }}>
-          <span>Made with Rift Ledger</span>
+          <span>Made with Niwarift</span>
           <span>{input.dateLabel}</span>
         </div>
       </div>

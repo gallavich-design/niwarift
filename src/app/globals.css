@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Rift Ledger tokens — light mode only. See .interface-design/system.md. */
+/* Niwarift tokens — light mode only. See .interface-design/system.md. */
 :root {
   color-scheme: light;
 

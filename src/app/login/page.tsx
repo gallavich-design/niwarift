@@ -14,7 +14,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
       <div className="w-full max-w-[360px]">
         <div className="mb-6 flex items-center gap-2">
           <LedgerMark />
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Rift Ledger</span>
+          <span className="text-[17px] font-semibold tracking-[-0.01em]">Niwarift</span>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
           <h1 className="text-lg font-semibold">Sign in</h1>

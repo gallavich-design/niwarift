@@ -1,4 +1,4 @@
-# Rift Ledger — interface system
+# Niwarift — interface system
 
 ## Direction
 A broker statement printed on good paper. Calm, precise, light mode only (never dark mode, no toggle).

@@ -4,8 +4,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Rift Ledger",
-    short_name: "Rift Ledger",
+    name: "Niwarift",
+    short_name: "Niwarift",
     description: "Riftbound card prices, decks and trades",
     start_url: "/dashboard",
     scope: "/",

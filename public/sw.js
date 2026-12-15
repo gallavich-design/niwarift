@@ -1,4 +1,4 @@
-// Rift Ledger service worker. Pages and data are always fetched fresh (prices change daily and every
+// Niwarift service worker. Pages and data are always fetched fresh (prices change daily and every
 // price must show when it was updated), so it only caches the static shell (built JS/CSS, fonts,
 // icons) and shows an offline page when there's no connection.
 const VERSION = "rl-v1";

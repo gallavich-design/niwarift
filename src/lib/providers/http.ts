@@ -18,7 +18,7 @@ export async function fetchJson(url: string, init: RequestInit = {}, retries = 4
       const res = await fetch(url, {
         ...init,
         signal: ctrl.signal,
-        headers: { Accept: "application/json", "User-Agent": "RiftLedger/0.1", ...init.headers },
+        headers: { Accept: "application/json", "User-Agent": "Niwarift/0.1", ...init.headers },
       });
       if (res.ok) return await res.json();
       const retryable = res.status === 429 || res.status >= 500;

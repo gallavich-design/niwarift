@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — Renamed to Niwarift
+
+No schema changes.
+
+- The site is now called **Niwarift**: browser tab titles, sidebar and phone header, login page, installed-app name (home screen), offline page and the "Made with Niwarift" line on exported deck images.
+- Technical names stay as they were so an existing install keeps working: the database file (`rift-ledger.db`), the `RIFT_LEDGER_OPEN` setting, the package name and the Fly.io app name.
+
 ## 2026-12-15 — Errata & bans updates itself
 
 No schema changes.

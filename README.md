@@ -1,4 +1,6 @@
-# Rift Ledger
+# Niwarift
+
+_Formerly Rift Ledger. Technical names (the `rift-ledger.db` database file, the `RIFT_LEDGER_OPEN` setting, the package and Fly app names) keep the old name so existing installs keep working._
 
 A Riftbound card price checker, deck builder and trade helper. Light mode only.
 
@@ -163,7 +165,7 @@ document them in `.env.example`.
 
 ## Deploy (get your own link)
 
-Rift Ledger is one Node server plus a SQLite file, so it needs a host that keeps a disk between
+Niwarift is one Node server plus a SQLite file, so it needs a host that keeps a disk between
 restarts: **Fly.io** (config included), **Railway**, or any small VPS with Docker. (Vercel and other
 serverless hosts have no persistent disk — they'd need the Postgres route below.)
 
