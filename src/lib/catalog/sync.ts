@@ -10,6 +10,7 @@ import { finishesFor, loadFinishMap, reconcileFinishes } from "./finishes";
 import { variantKey } from "./variantKey";
 import { TCG_SOURCE_PREFIX } from "@/lib/providers/tcgplayerCards";
 import { detectTextChanges, recordAutoErrata } from "@/lib/rulings/autoErrata";
+import { bumpPriceData } from "@/lib/prices/cache";
 
 export interface SyncResult {
   sets: number;
@@ -24,6 +25,14 @@ export interface SyncResult {
 const BATCH = 100;
 
 export async function syncCatalog(db: PrismaClient, provider: CardDataProvider, now = new Date()): Promise<SyncResult> {
+  try {
+    return await syncCatalogUncached(db, provider, now);
+  } finally {
+    bumpPriceData(); // the Market page's cached numbers are now stale
+  }
+}
+
+async function syncCatalogUncached(db: PrismaClient, provider: CardDataProvider, now: Date): Promise<SyncResult> {
   const started = Date.now();
   const run = await db.syncRun.create({ data: { kind: "CARDS" } });
   try {

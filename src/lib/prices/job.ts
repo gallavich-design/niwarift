@@ -8,6 +8,7 @@ import { fetchUsdRates } from "@/lib/providers/fx";
 import { fetchGroup, fetchGroups, type TcgPriceRow } from "@/lib/providers/tcgcsv";
 import { sleep } from "@/lib/providers/http";
 import { encodeFinishes, reconcileFinishes } from "@/lib/catalog/finishes";
+import { bumpPriceData } from "@/lib/prices/cache";
 
 export interface PriceJobResult {
   day: string;
@@ -24,6 +25,14 @@ export interface PriceJobResult {
 const BATCH = 200;
 
 export async function runPriceJob(db: PrismaClient, opts: { day?: string } = {}): Promise<PriceJobResult> {
+  try {
+    return await runPriceJobUncached(db, opts);
+  } finally {
+    bumpPriceData(); // the Market page's cached numbers are now stale
+  }
+}
+
+async function runPriceJobUncached(db: PrismaClient, opts: { day?: string }): Promise<PriceJobResult> {
   const started = Date.now();
   const day = opts.day ?? dayKey();
   const warnings: string[] = [];
