@@ -1,4 +1,4 @@
-import { BookOpen, FileText, Layers, Repeat, Settings, TrendingUp, type LucideIcon } from "lucide-react";
+import { BookOpen, FileText, Layers, Repeat, Settings, TrendingUp, Trophy, type LucideIcon } from "lucide-react";
 
 export interface NavItem {
   label: string;
@@ -11,6 +11,7 @@ export const NAV: NavItem[] = [
   { label: "Cards", href: "/cards", icon: BookOpen },
   { label: "Decks", href: "/decks", icon: Layers },
   { label: "Trade", href: "/trade", icon: Repeat },
+  { label: "Tournaments", href: "/tournaments", icon: Trophy },
   { label: "Errata & bans", href: "/rulings", icon: FileText },
   { label: "Settings", href: "/settings", icon: Settings },
 ];
