@@ -145,6 +145,31 @@ export function parseStandings(raw: unknown): { standings: Standing[]; provision
   return { standings, provisional: d?.provisional === true };
 }
 
+/**
+ * A deck has exactly one Chosen Champion. Some sources list every copy of the champion in that
+ * zone (e.g. "2 Vex - Apathetic"); keep one there and move the rest into the main deck, where
+ * the other copies are played.
+ */
+function oneChosenChampion(zones: DeckZones): void {
+  const champs = zones.CHAMPION;
+  if (!champs) return;
+  const total = champs.reduce((n, e) => n + e.count, 0);
+  if (total <= 1) return;
+  let keep = 1;
+  const main = (zones.MAIN ??= []);
+  zones.CHAMPION = [];
+  for (const e of champs) {
+    const stay = Math.min(keep, e.count);
+    keep -= stay;
+    if (stay) zones.CHAMPION.push({ ...e, count: stay });
+    const extra = e.count - stay;
+    if (!extra) continue;
+    const same = main.find((m) => (m.code && e.code ? m.code === e.code : m.name.toLowerCase() === e.name.toLowerCase()));
+    if (same) same.count += extra;
+    else main.unshift({ ...e, count: extra });
+  }
+}
+
 /** A BoundRift deck ({ legend, sections: [{ type, cards: [{ code, name, quantity }] }] }) → zones. */
 export function parseDeck(raw: unknown): { legend: string | null; zones: DeckZones } | null {
   const d = rec(raw);
@@ -166,6 +191,7 @@ export function parseDeck(raw: unknown): { legend: string | null; zones: DeckZon
     }
   }
   if (!Object.keys(zones).length) return null;
+  oneChosenChampion(zones);
   return { legend: str(rec(d.legend)?.name) ?? str(d.name), zones };
 }
 
