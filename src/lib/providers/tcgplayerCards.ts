@@ -8,7 +8,7 @@
 // printing points at (by TCGplayer product id) are added from TCGplayer.
 //
 // Printings get sourceId "tcg:<productId>". When Riftcodex adds them, the catalogue sync adopts
-// these printings by TCGplayer product id (see sync.ts), so your lots, decks and watches carry over.
+// these printings by TCGplayer product id (see sync.ts), so your decks and trade lists carry over.
 
 import type { CardDataProvider, ProviderPrinting, ProviderSet } from "./types";
 import { fetchGroups, fetchRawProducts, type TcgGroup, type TcgRawProduct } from "./tcgcsv";

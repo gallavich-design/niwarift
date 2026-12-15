@@ -21,26 +21,14 @@ model User {
   id        String   @id @default(cuid())
   email     String?  @unique
   name      String?
-  isDemo    Boolean  @default(false) // demo data lives under its own user, never mixed with real data
   createdAt DateTime @default(now())
 
   settings          Settings?
-  storageLocations  StorageLocation[]
-  orders            Order[]
-  lots              Lot[]
-  sales             Sale[]
   localPriceReports LocalPriceReport[]
   manualPrices      ManualPrice[]
-  sealedProducts    SealedProduct[]
-  packOpenings      PackOpening[]
   decks             Deck[]
   matchResults      MatchResult[]
-  metaDecks         MetaDeck[]
-  alerts            Alert[]
-  watches           WatchItem[]
   tradeItems        TradeListItem[]
-  venues            Venue[]
-  events            Event[]
 }
 
 model Settings {
@@ -102,7 +90,6 @@ model Card {
 
   variants  CardVariant[]
   deckCards DeckCard[]
-  metaCards MetaDeckCard[]
   rulings   RulingEventCard[]
 
   @@index([type])
@@ -136,9 +123,7 @@ model CardVariant {
   priceSnapshots    PriceSnapshot[]
   localPriceReports LocalPriceReport[]
   manualPrices      ManualPrice[]
-  lots              Lot[]
   deckCards         DeckCard[]
-  watches           WatchItem[]
   tradeItems        TradeListItem[]
 
   @@index([cardId])
@@ -224,134 +209,7 @@ model FxRate {
   @@unique([base, quote, day])
 }
 
-// ───────────────────────────── Collection ─────────────────────────────
-
-model StorageLocation {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  type      String   @default("BINDER") // BINDER | DECK_BOX | BULK_BOX | TOPLOADER | GRADED_CASE | OTHER
-  notes     String?
-  createdAt DateTime @default(now())
-
-  lots   Lot[]
-  sealed SealedProduct[]
-
-  @@unique([userId, name])
-}
-
-model Order {
-  id            String   @id @default(cuid())
-  userId        String
-  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orderedOn     DateTime
-  seller        String
-  currency      String
-  shipping      Int      @default(0)
-  forwardingFee Int      @default(0)
-  importTax     Int      @default(0)
-  otherFees     Int      @default(0)
-  notes         String?
-  createdAt     DateTime @default(now())
-
-  lots Lot[]
-}
-
-model Lot {
-  id                String           @id @default(cuid())
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  orderId           String?
-  order             Order?           @relation(fields: [orderId], references: [id], onDelete: SetNull)
-  packOpeningId     String?
-  packOpening       PackOpening?     @relation(fields: [packOpeningId], references: [id], onDelete: SetNull)
-  variantId         String
-  variant           CardVariant      @relation(fields: [variantId], references: [id])
-  quantity          Int
-  remainingQuantity Int
-  unitPrice         Int
-  landedUnitCost    Int // landedTotal / quantity, rounded down — display only
-  landedTotal       Int // exact landed cost of the whole lot: line price + allocated share of order extras
-  currency          String
-  condition         String           @default("NM") // NM | LP | MP | HP | DMG
-  acquiredOn        DateTime
-  storageLocationId String?
-  storageLocation   StorageLocation? @relation(fields: [storageLocationId], references: [id], onDelete: SetNull)
-  notes             String?
-  createdAt         DateTime         @default(now())
-
-  saleAllocations SaleAllocation[]
-
-  @@index([userId, variantId])
-}
-
-model Sale {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  variantId String
-  quantity  Int
-  unitPrice Int
-  fees      Int      @default(0)
-  currency  String
-  soldOn    DateTime
-  buyer     String?
-  notes     String?
-  createdAt DateTime @default(now())
-
-  allocations SaleAllocation[]
-}
-
-model SaleAllocation {
-  id        String @id @default(cuid())
-  saleId    String
-  sale      Sale   @relation(fields: [saleId], references: [id], onDelete: Cascade)
-  lotId     String
-  lot       Lot    @relation(fields: [lotId], references: [id])
-  quantity  Int
-  costBasis Int // landed cost consumed
-}
-
-model SealedProduct {
-  id                String           @id @default(cuid())
-  userId            String
-  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name              String
-  kind              String // BOOSTER_BOX | PACK | CARTON | BUNDLE | OTHER
-  setId             String?
-  tcgplayerId       String?
-  quantity          Int              @default(1)
-  remaining         Int              @default(1)
-  landedUnitCost    Int
-  currency          String
-  acquiredOn        DateTime
-  notes             String?
-  manualPrice       Int? // override when TCGplayer has no price for this product
-  manualCurrency    String?
-  manualPriceAt     DateTime? // when the manual price was last set (shown next to it)
-  imageUrl          String?
-  storageLocationId String?
-  storageLocation   StorageLocation? @relation(fields: [storageLocationId], references: [id], onDelete: SetNull)
-  createdAt         DateTime         @default(now())
-
-  openings PackOpening[]
-}
-
-// Daily TCGplayer prices for sealed products (keyed by TCGplayer product id), like PriceSnapshot for cards.
-model SealedPriceSnapshot {
-  id          String   @id @default(cuid())
-  tcgplayerId String
-  source      String
-  day         String
-  market      Int?
-  low         Int?
-  mid         Int?
-  currency    String
-  capturedAt  DateTime @default(now())
-
-  @@unique([tcgplayerId, source, day])
-}
+// ───────────────────────────── Trade ─────────────────────────────
 
 // Cards you'll trade away (HAVE) or are looking for (WANT). Shareable via Settings.tradeShareToken.
 model TradeListItem {
@@ -366,21 +224,6 @@ model TradeListItem {
   createdAt DateTime    @default(now())
 
   @@unique([userId, kind, variantId])
-}
-
-model PackOpening {
-  id              String        @id @default(cuid())
-  userId          String
-  user            User          @relation(fields: [userId], references: [id], onDelete: Cascade)
-  sealedProductId String
-  sealedProduct   SealedProduct @relation(fields: [sealedProductId], references: [id], onDelete: Cascade)
-  openedOn        DateTime
-  costBasis       Int
-  pullsValue      Int
-  currency        String
-  createdAt       DateTime      @default(now())
-
-  lots Lot[]
 }
 
 // ───────────────────────────── Decks ─────────────────────────────
@@ -400,8 +243,6 @@ model Deck {
   cards    DeckCard[]
   versions DeckVersion[]
   matches  MatchResult[]
-  watches  WatchItem[]
-  events   Event[]
 }
 
 model DeckCard {
@@ -444,34 +285,7 @@ model MatchResult {
   notes          String?
 }
 
-model MetaDeck {
-  id                 String    @id @default(cuid())
-  userId             String
-  user               User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  event              String
-  placement          String?
-  playedOn           DateTime?
-  format             String    @default("STANDARD")
-  archetype          String
-  source             String    @default("PASTE")
-  sourceUrl          String?
-  pendingImportLines String    @default("[]") // JSON: lines from the pasted list that matched no card
-  createdAt          DateTime  @default(now())
-
-  cards MetaDeckCard[]
-}
-
-model MetaDeckCard {
-  id         String   @id @default(cuid())
-  metaDeckId String
-  metaDeck   MetaDeck @relation(fields: [metaDeckId], references: [id], onDelete: Cascade)
-  cardId     String
-  card       Card     @relation(fields: [cardId], references: [id])
-  section    String
-  quantity   Int
-}
-
-// ───────────────────────────── Rulings & alerts ─────────────────────────────
+// ───────────────────────────── Rulings ─────────────────────────────
 
 model RulingEvent {
   id          String   @id @default(cuid())
@@ -498,40 +312,6 @@ model RulingEventCard {
   @@unique([rulingId, cardId])
 }
 
-model Alert {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  type      String // RULING | PRICE_MOVE | PRICE_TARGET | DECK_NEED | NEW_SET
-  payload   String // JSON: { title, body, href, ... }
-  dedupeKey String? // same key → same alert; prevents duplicates when jobs re-run
-  read      Boolean  @default(false)
-  createdAt DateTime @default(now())
-
-  @@unique([userId, dedupeKey])
-  @@index([userId, read])
-}
-
-model WatchItem {
-  id               String      @id @default(cuid())
-  userId           String
-  user             User        @relation(fields: [userId], references: [id], onDelete: Cascade)
-  variantId        String
-  variant          CardVariant @relation(fields: [variantId], references: [id], onDelete: Cascade)
-  targetPrice      Int?
-  targetDir        String? // ABOVE | BELOW
-  movePct          Int? // alert when price moves ±X% in 7 days
-  currency         String?
-  preorderPrice    Int?
-  lastSide         String? // ABOVE | BELOW the target at the last check — alerts fire on a crossing
-  lastMoveAlertDay String? // YYYY-MM-DD of the last ±X% move alert
-  deckId           String? // set when the watch was made for a card a deck still needs
-  deck             Deck?       @relation(fields: [deckId], references: [id], onDelete: SetNull)
-  createdAt        DateTime    @default(now())
-
-  @@unique([userId, variantId])
-}
-
 model SyncRun {
   id         String    @id @default(cuid())
   kind       String // CARDS | PRICES | FX
@@ -539,55 +319,4 @@ model SyncRun {
   finishedAt DateTime?
   ok         Boolean   @default(false)
   detail     String?
-}
-
-// ───────────────────────────── Events (Bangkok play scene) ─────────────────────────────
-// Entered by you — Riot's event listings can't be read automatically (their terms forbid bots/scraping),
-// so each event keeps its official link instead.
-
-model Venue {
-  id        String   @id @default(cuid())
-  userId    String
-  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
-  name      String
-  city      String   @default("Bangkok")
-  area      String? // neighbourhood, e.g. "Siam", "Ladprao"
-  address   String?
-  mapUrl    String?
-  website   String?
-  notes     String?
-  createdAt DateTime @default(now())
-
-  events Event[]
-
-  @@unique([userId, name])
-}
-
-model Event {
-  id         String    @id @default(cuid())
-  userId     String
-  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
-  title      String
-  kind       String? // as the organiser calls it, e.g. "Nexus Night", "Pre-Rift"
-  gameFormat String? // e.g. "Constructed", "Sealed"
-  startsAt   DateTime
-  endsAt     DateTime?
-  venueId    String?
-  venue      Venue?    @relation(fields: [venueId], references: [id], onDelete: SetNull)
-  entryFee   Int? // minor units of `currency`
-  currency   String    @default("THB")
-  url        String? // official event page or the store's sign-up page
-  status     String    @default("INTERESTED") // INTERESTED | REGISTERED | ATTENDED | SKIPPED
-  deckId     String?
-  deck       Deck?     @relation(fields: [deckId], references: [id], onDelete: SetNull)
-  placing    Int?
-  players    Int?
-  wins       Int?
-  losses     Int?
-  draws      Int?
-  notes      String?
-  createdAt  DateTime  @default(now())
-  updatedAt  DateTime  @updatedAt
-
-  @@index([userId, startsAt])
 }

@@ -1,7 +1,7 @@
 // Which finishes (NORMAL / FOIL) exist for a printing comes from TCGplayer: a printing priced only
 // as "Foil" is foil-only. Riftcodex doesn't carry finishes, so catalogue sync creates NORMAL by
 // default and this reconciler fixes things up once TCGplayer data is known.
-// Variants a person owns, has in a deck or watches are never deleted or converted.
+// Variants used in a deck or a trade list, or with price history, are never deleted or converted.
 
 import type { PrismaClient } from "@prisma/client";
 import { pipeJoin, pipeSplit } from "./grouping";
@@ -67,7 +67,7 @@ export async function reconcileFinishes(db: PrismaClient): Promise<{ created: nu
       art: true,
       imageUrl: true,
       artist: true,
-      _count: { select: { lots: true, deckCards: true, watches: true, priceSnapshots: true } },
+      _count: { select: { deckCards: true, tradeItems: true, priceSnapshots: true } },
     },
   });
   const byPrinting = new Map<string, typeof variants>();
@@ -87,7 +87,7 @@ export async function reconcileFinishes(db: PrismaClient): Promise<{ created: nu
         id: v.id,
         finish: v.finish,
         // price history counts as a reference too: converting would mislabel it
-        referenced: v._count.lots + v._count.deckCards + v._count.watches + v._count.priceSnapshots > 0,
+        referenced: v._count.deckCards + v._count.tradeItems + v._count.priceSnapshots > 0,
       })),
       finishMap.get(tcg)!,
     );
