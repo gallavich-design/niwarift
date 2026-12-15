@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 — Domain and rarity icons
+
+- The Cards filters use the domain icons (Fury, Calm, Mind, Body, Chaos, Order; Colorless uses the Rune icon in grey) and rarity icons (Common, Uncommon, Rare, Epic, Showcase), stored as small WebP files in `public/icons`.
+
 ## 2026-12-15 — Cards: size, prices, order
 
 - Card-size picker (5 steps, small to big) above the grid; the choice is remembered in a cookie and bigger sizes load sharper pictures.

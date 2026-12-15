@@ -6,6 +6,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { activeFilterCount, filtersToParams, STATS, type CardFilters, type Facets, type Range, type Stat } from "@/lib/catalog/cardFilters";
 import { DOMAIN_ORDER, domainColor } from "@/config/domains";
 import { cn } from "@/lib/ui";
+import { DomainIcon, RarityIcon } from "@/components/icons/GameIcons";
 
 export interface SetOption {
   code: string;
@@ -19,20 +20,8 @@ const STAT_LABEL: Record<Stat, string> = { energy: "Energy", power: "Power", mig
 
 const order = (list: string[], keys: string[]) => [...keys].sort((a, b) => (list.indexOf(a) + 1 || 99) - (list.indexOf(b) + 1 || 99) || a.localeCompare(b));
 
-export function RarityGlyph({ rarity, size = 14 }: { rarity: string; size?: number }) {
-  const s = { width: size, height: size };
-  switch (rarity) {
-    case "Common":
-      return <svg {...s} viewBox="0 0 16 16" aria-hidden><circle cx="8" cy="8" r="6" fill="#b9bcc2" stroke="#8d9097" /></svg>;
-    case "Uncommon":
-      return <svg {...s} viewBox="0 0 16 16" aria-hidden><path d="M8 2 14.5 13.5h-13Z" fill="#2aa6a0" /></svg>;
-    case "Rare":
-      return <svg {...s} viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 14.5 8 8 14.5 1.5 8Z" fill="#d1408f" /></svg>;
-    case "Epic":
-      return <svg {...s} viewBox="0 0 16 16" aria-hidden><path d="M8 1.5 13.6 4.75v6.5L8 14.5l-5.6-3.25v-6.5Z" fill="#e07b1f" /></svg>;
-    default:
-      return <svg {...s} viewBox="0 0 16 16" aria-hidden><path d="m8 1.5 1.9 4.3 4.6.4-3.5 3 1.1 4.6L8 11.4l-4.1 2.4L5 9.2l-3.5-3 4.6-.4Z" fill="#7b48c4" /></svg>;
-  }
+export function RarityGlyph({ rarity, size = 16 }: { rarity: string; size?: number }) {
+  return <RarityIcon rarity={rarity} size={size} />;
 }
 
 /** Filters button + the panel (a dialog on desktop, a full-screen sheet on phones). */
@@ -170,9 +159,7 @@ export function CardFilterPanel({ filters, facets, sets, total }: { filters: Car
                             )}
                             style={on ? { borderColor: c.solid, background: c.bg, color: c.fg } : undefined}
                           >
-                            <span className="grid size-7 place-items-center rounded-full text-[13px] font-semibold text-white" style={{ background: c.solid }} aria-hidden>
-                              {d === "Colorless" ? "◇" : d[0]}
-                            </span>
+                            <DomainIcon domain={d} size={30} />
                             <span className="truncate">{d}</span>
                             <span className="num text-[11px] text-ink-3">{f.domain[d] ?? 0}</span>
                           </button>
@@ -220,7 +207,7 @@ export function CardFilterPanel({ filters, facets, sets, total }: { filters: Car
                     <ul className="space-y-0.5">
                       {rarities.map((r) => (
                         <CheckRow key={r} checked={draft.rarity.includes(r)} onChange={() => toggle("rarity", r)} count={f.rarity[r] ?? 0}>
-                          <RarityGlyph rarity={r} />
+                          <RarityGlyph rarity={r} size={18} />
                           {r}
                         </CheckRow>
                       ))}
