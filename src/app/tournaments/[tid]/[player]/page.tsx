@@ -12,11 +12,11 @@ import { SECTION_LABEL, type Section } from "@/lib/decks/types";
 import { formatMoney } from "@/lib/money/money";
 import { BoundriftError, getDeck, getEvent } from "@/lib/tournaments/boundrift";
 import { resolveTournamentDeck } from "@/lib/tournaments/resolve";
-import { CardArt } from "@/components/cards/bits";
 import { PageHeader } from "@/components/ui/PageHeader";
 import { fmtDate, recordOf, SourceCredit, TournamentNotice } from "@/components/tournaments/bits";
 import { cn } from "@/lib/ui";
 import { ImportButton } from "./ImportButton";
+import { TournamentCardRow } from "./CardRow";
 
 export const dynamic = "force-dynamic";
 
@@ -141,23 +141,16 @@ export default async function TournamentDeckPage({ params }: Params) {
                 <span className="num">{n}</span>
               </h2>
               <ul>
-                {rows.map((l) => {
-                  const c = cards.get(l.cardId);
-                  const unit = unitOf.get(l.cardId);
-                  const landscape = c?.orientation === "landscape";
-                  return (
-                    <li key={`${section}-${l.cardId}`} className="flex items-center gap-3 border-b border-rule-soft py-1.5 last:border-b-0">
-                      <span className="num w-5 shrink-0 text-right text-ink-2">{l.quantity}</span>
-                      <span className={cn("w-7 shrink-0", landscape && "w-9")}>
-                        <CardArt src={imageOf(l.cardId)} alt="" landscape={landscape} className="rounded-[2px]" />
-                      </span>
-                      <Link href={`/cards/${l.cardId}`} className="min-w-0 flex-1 truncate hover:text-quill">
-                        {c?.name ?? "Unknown card"}
-                      </Link>
-                      {canPrice && <span className="num shrink-0 text-xs text-ink-3">{unit != null ? formatMoney(unit, display) : "—"}</span>}
-                    </li>
-                  );
-                })}
+                {rows.map((l) => (
+                  <TournamentCardRow
+                    key={`${section}-${l.cardId}`}
+                    line={l}
+                    card={cards.get(l.cardId)}
+                    printing={pricing.get(l.cardId)}
+                    image={imageOf(l.cardId)}
+                    price={canPrice ? (unitOf.get(l.cardId) != null ? formatMoney(unitOf.get(l.cardId)!, display) : "—") : null}
+                  />
+                ))}
               </ul>
             </section>
           );

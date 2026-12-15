@@ -146,7 +146,7 @@ function Block({ title, n, target, max, label, note, children }: { title: string
 
 const SECTION_NAME: Record<Section, string> = { LEGEND: "Legend", CHAMPION: "Chosen Champion", MAIN: "Main deck", RUNES: "Runes", BATTLEFIELDS: "Battlefields", SIDEBOARD: "Sideboard" };
 
-function CardDialog({ line, card: c, owned, edit, issue, cardLinks, printings, formatPrice, onClose }: { line: DeckLine; card: EditorCard; owned?: number; edit?: GalleryEdit; issue?: string; cardLinks: boolean; printings?: GalleryPrintings; formatPrice?: (n: number) => string; onClose: () => void }) {
+export function CardDialog({ line, card: c, owned, edit, issue, cardLinks, printings, formatPrice, onClose }: { line: DeckLine; card: EditorCard; owned?: number; edit?: GalleryEdit; issue?: string; cardLinks: boolean; printings?: GalleryPrintings; formatPrice?: (n: number) => string; onClose: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const d = ref.current;
