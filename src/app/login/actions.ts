@@ -1,6 +1,6 @@
 "use server";
 
-import { cookies, headers } from "next/headers";
+import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
@@ -9,32 +9,13 @@ import { SESSION_COOKIE, safeNext, sessionSecret } from "@/lib/auth/session";
 import { startSession } from "@/lib/auth/startSession";
 import { MIN_PASSWORD, dummyHash, hashPassword, verifyPassword } from "@/lib/auth/password";
 import { getCurrentUser } from "@/lib/currentUser";
+import { clear, clientIp, fail, slowDown } from "@/lib/auth/throttle";
 
 export interface AuthState {
   error: string | null;
   fieldErrors?: Record<string, string>;
   /** What was typed (never passwords), so the form can show it again after an error. */
   values?: { email?: string; name?: string };
-}
-
-// Slows down password guessing: each failure from an address or for an email adds a second, up to
-// 10 s (cleared on success). In memory, per server.
-const failures = new Map<string, number>();
-const MAX_KEYS = 5000;
-
-async function clientIp() {
-  const h = await headers();
-  return (h.get("fly-client-ip") ?? h.get("x-forwarded-for") ?? "").split(",")[0].trim() || "local";
-}
-
-async function slowDown(keys: string[]) {
-  const n = Math.max(0, ...keys.map((k) => failures.get(k) ?? 0));
-  if (n) await new Promise((r) => setTimeout(r, Math.min(n, 10) * 1000));
-}
-
-function fail(keys: string[]) {
-  for (const k of keys) failures.set(k, (failures.get(k) ?? 0) + 1);
-  if (failures.size > MAX_KEYS) failures.delete(failures.keys().next().value!);
 }
 
 const Email = z
@@ -58,7 +39,7 @@ export async function signIn(_prev: AuthState, form: FormData): Promise<AuthStat
     fail(keys);
     return { error: "That email and password don't match an account.", values: { email: String(form.get("email") ?? "") } };
   }
-  for (const k of keys) failures.delete(k);
+  clear(keys);
   await startSession(user);
   revalidatePath("/", "layout");
   redirect(safeNext(String(form.get("next") ?? "")));

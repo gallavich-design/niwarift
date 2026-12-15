@@ -65,7 +65,7 @@ export async function verifySession(value: string | undefined, secret: string, n
 
 /** Only allow redirects back into this app after signing in. */
 export function safeNext(next: string | null | undefined): string {
-  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") && !next.startsWith("/register") ? next : "/dashboard";
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/login") && !next.startsWith("/register") && !next.startsWith("/forgot-password") && !next.startsWith("/reset-password") ? next : "/dashboard";
 }
 
 /**

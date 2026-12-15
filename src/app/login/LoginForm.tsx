@@ -13,6 +13,11 @@ export function LoginForm({ next }: { next: string }) {
       <input type="hidden" name="next" value={next} />
       <TextField label="Email" name="email" type="email" autoComplete="email" autoFocus required defaultValue={state.values?.email} />
       <TextField label="Password" name="password" type="password" autoComplete="current-password" required error={state.error ?? undefined} />
+      <div className="-mt-2 text-right">
+        <Link href="/forgot-password" className="text-[13px] text-quill hover:underline">
+          Forgot password?
+        </Link>
+      </div>
       <Button type="submit" className="w-full" disabled={pending}>
         {pending ? "Logging in…" : "Log in"}
       </Button>
