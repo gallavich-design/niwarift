@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — Faster Market page and wake-up
+
+- Market and its full list remember their numbers between visits; they recompute only after a price or card sync (or after 30 minutes). Repeat visits went from about 0.5 s to about 0.02 s on a test copy with the full catalogue and 120 days of prices.
+- Listing the price days no longer reads every saved price (was about 0.25 s, now under 0.01 s).
+- Fly.io now suspends the idle server instead of stopping it, so the first visit after a quiet spell resumes almost instantly instead of booting the server again.
+
 ## 2026-12-15 — Tournament decks: card preview popup
 
 - Tapping a card in a tournament decklist now opens the same card preview popup as the deck builder (picture, stats, text, set and number, copies), instead of leaving for the card page. The popup still has a "Card page" link.

@@ -4,11 +4,16 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { pipeSplit } from "@/lib/catalog/grouping";
 import { convert, type FxTable } from "@/lib/money/money";
 import { getFx, getSettings, missingRates } from "./data";
+import { cached } from "./cache";
 import { compareDay, marketMoves, matchesFilters, PERIODS, type DayPrice, type MarketFilters, type MarketMove, type MoverInfo, type Period } from "./movers";
 
 export const MARKET_SOURCE = "TCGPLAYER";
 
-async function pricesOn(db: PrismaClient, day: string) {
+function pricesOn(db: PrismaClient, day: string): Promise<Map<string, DayPrice>> {
+  return cached(`day:${day}`, () => pricesOnUncached(db, day));
+}
+
+async function pricesOnUncached(db: PrismaClient, day: string) {
   const rows = await db.priceSnapshot.findMany({ where: { source: MARKET_SOURCE, day }, select: { variantId: true, market: true, mid: true, low: true, currency: true } });
   const m = new Map<string, DayPrice>();
   for (const r of rows) {
@@ -19,7 +24,11 @@ async function pricesOn(db: PrismaClient, day: string) {
 }
 
 /** Every printing in the catalogue, in the shape the filters need. */
-async function loadAllInfo(db: PrismaClient): Promise<Map<string, MoverInfo>> {
+function loadAllInfo(db: PrismaClient): Promise<Map<string, MoverInfo>> {
+  return cached("info", () => loadAllInfoUncached(db));
+}
+
+async function loadAllInfoUncached(db: PrismaClient): Promise<Map<string, MoverInfo>> {
   const vs = await db.cardVariant.findMany({
     select: {
       id: true,
@@ -86,7 +95,11 @@ function filterSql(f: MarketFilters): Prisma.Sql {
   return parts.length ? Prisma.sql`AND ${Prisma.join(parts, " AND ")}` : Prisma.empty;
 }
 
-export async function loadMarketIndex(db: PrismaClient, filters: MarketFilters, fx: FxTable, display: string): Promise<MarketIndex> {
+export function loadMarketIndex(db: PrismaClient, filters: MarketFilters, fx: FxTable, display: string): Promise<MarketIndex> {
+  return cached(`index:${display}:${JSON.stringify(fx)}:${JSON.stringify(filters)}`, () => loadMarketIndexUncached(db, filters, fx, display));
+}
+
+async function loadMarketIndexUncached(db: PrismaClient, filters: MarketFilters, fx: FxTable, display: string): Promise<MarketIndex> {
   const rows = await db.$queryRaw<{ day: string; currency: string; total: bigint | number; n: bigint | number }[]>`
     SELECT ps."day" AS day, ps."currency" AS currency, SUM(COALESCE(ps."market", ps."mid", ps."low")) AS total, COUNT(*) AS n
     FROM "PriceSnapshot" ps
@@ -109,14 +122,22 @@ export async function loadMarketIndex(db: PrismaClient, filters: MarketFilters, 
   return { points, total: last?.value ?? 0, printings: last?.n ?? 0 };
 }
 
+/** The days that have market prices, newest first (SQL DISTINCT on the source+day index). */
+function priceDays(db: PrismaClient): Promise<string[]> {
+  return cached("days", async () => {
+    const rows = await db.$queryRaw<{ day: string }[]>`SELECT DISTINCT "day" FROM "PriceSnapshot" WHERE "source" = ${MARKET_SOURCE} ORDER BY "day" DESC LIMIT 400`;
+    return rows.map((r) => r.day);
+  });
+}
+
 export async function loadMarket(db: PrismaClient, userId: string, period: Period, filters: MarketFilters): Promise<{ state: MarketState; options: FilterOptions }> {
   const settings = await getSettings(db, userId);
   const display = settings.displayCurrency;
   const [fx, dayRows, info, sets] = await Promise.all([
     getFx(db, settings.fxOverrides),
-    db.priceSnapshot.findMany({ where: { source: MARKET_SOURCE }, distinct: ["day"], select: { day: true }, orderBy: { day: "desc" }, take: 400 }),
+    priceDays(db),
     loadAllInfo(db),
-    db.set.findMany({ orderBy: [{ releaseDate: "desc" }, { name: "asc" }], select: { code: true, name: true } }),
+    cached("sets", () => db.set.findMany({ orderBy: [{ releaseDate: "desc" }, { name: "asc" }], select: { code: true, name: true } })),
   ]);
   const all = [...info.values()];
   const uniq = (xs: (string | null)[]) => [...new Set(xs.filter((x): x is string => !!x))].sort();
@@ -128,7 +149,7 @@ export async function loadMarket(db: PrismaClient, userId: string, period: Perio
     rarities: uniq(all.map((v) => v.rarity)),
   };
 
-  const days = dayRows.map((d) => d.day);
+  const days = dayRows;
   const latest = days[0];
   if (!latest) return { state: { status: "no-prices", display, period }, options };
   if (missingRates(fx.table, [display]).length) return { state: { status: "no-fx", display, period }, options };

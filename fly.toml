@@ -15,7 +15,9 @@ primary_region = "sin" # Singapore — closest to Bangkok
 [http_service]
   internal_port = 3000
   force_https = true
-  auto_stop_machines = "stop"
+  # "suspend" saves the running server to disk when idle and resumes it in well under a second,
+  # instead of booting it from scratch (several seconds). Fly falls back to a full stop if it can't.
+  auto_stop_machines = "suspend"
   auto_start_machines = true
   min_machines_running = 0
 
