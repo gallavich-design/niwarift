@@ -73,6 +73,20 @@ describe("parsing", () => {
     expect(JSON.stringify(d)).not.toContain("Maybe");
     expect(parseDeck({ sections: [] })).toBeNull();
   });
+  it("keeps one Chosen Champion and moves the extra copies to the main deck", () => {
+    const d = parseDeck({ sections: [
+      { type: "champion", cards: [{ code: "SFD-071/221", name: "Vex - Apathetic", quantity: 2 }] },
+      { type: "main", cards: [{ code: "OGN-001/298", name: "Steel Paws", quantity: 3 }] },
+    ] })!;
+    expect(d.zones.CHAMPION).toEqual([{ name: "Vex - Apathetic", code: "SFD-071", count: 1 }]);
+    expect(d.zones.MAIN).toEqual([{ name: "Vex - Apathetic", code: "SFD-071", count: 1 }, { name: "Steel Paws", code: "OGN-001", count: 3 }]);
+    const merged = parseDeck({ sections: [
+      { type: "champion", cards: [{ code: "SFD-071", name: "Vex - Apathetic", quantity: 3 }] },
+      { type: "main", cards: [{ code: "SFD-071", name: "Vex - Apathetic", quantity: 0 }, { code: "SFD-071", name: "Vex - Apathetic", quantity: 1 }] },
+    ] })!;
+    expect(merged.zones.CHAMPION?.[0].count).toBe(1);
+    expect(merged.zones.MAIN).toEqual([{ name: "Vex - Apathetic", code: "SFD-071", count: 3 }]);
+  });
   it("makes BoundRift's legend slugs", () => {
     expect(legendSlug("Kai'Sa, Daughter of the Void")).toBe("kai-sa-daughter-of-the-void");
     expect(legendSlug("Irelia, Blade Dancer")).toBe("irelia-blade-dancer");

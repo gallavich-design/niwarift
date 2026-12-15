@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 — Tournament decks: one Chosen Champion
+
+- Some tournament lists put every copy of the champion in the Chosen Champion zone, so the deck showed "Only 1 Chosen Champion — you have 2". The site now keeps one there and moves the other copies into the main deck, both on the tournament deck page and when importing.
+
 ## 2026-12-15 — Card pictures served by the site
 
 - Card pictures now come through the site's own `/img` address instead of straight from Riot's and TCGplayer's servers. Riot's originals are full-size PNGs (~750 KB each) on a domain (rgpub.io) that some content blockers and DNS filters block, which showed as "No image" on phones. `/img` fetches them from Riot's CDN already resized as WebP: about 7 KB for list thumbnails and 23 KB for grid pictures, instead of 750 KB. Browsers keep them for a year; the server keeps recent ones in memory.
