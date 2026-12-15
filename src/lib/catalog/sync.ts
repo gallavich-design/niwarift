@@ -9,12 +9,15 @@ import { invalidateSearchIndex } from "./search";
 import { finishesFor, loadFinishMap, reconcileFinishes } from "./finishes";
 import { variantKey } from "./variantKey";
 import { TCG_SOURCE_PREFIX } from "@/lib/providers/tcgplayerCards";
+import { detectTextChanges, recordAutoErrata } from "@/lib/rulings/autoErrata";
 
 export interface SyncResult {
   sets: number;
   cards: number;
   variants: number; // printings processed
   removedVariants: number;
+  errata: number; // rules-text changes recorded as errata
+  errataSkipped?: boolean; // too many changes at once: treated as a reformat
   ms: number;
 }
 
@@ -61,6 +64,10 @@ export async function syncCatalog(db: PrismaClient, provider: CardDataProvider, 
     const releaseDates = new Map(sets.map((s) => [s.code, s.releaseDate]));
     const groups = groupPrintings(printings, releaseDates);
 
+    // Rules text before this sync, to spot errata.
+    const textBefore = new Map((await db.card.findMany({ select: { id: true, rulesText: true } })).map((c) => [c.id, c.rulesText]));
+    const textAfter: { cardId: string; name: string; rulesText: string | null }[] = [];
+
     const finishMap = await loadFinishMap(db);
     let variants = 0;
     for (let i = 0; i < groups.length; i += BATCH) {
@@ -90,6 +97,7 @@ export async function syncCatalog(db: PrismaClient, provider: CardDataProvider, 
             tcgplayerId: b.tcgplayerId,
           };
           const card = await tx.card.upsert({ where: { key: g.key }, update: cardData, create: { key: g.key, ...cardData } });
+          textAfter.push({ cardId: card.id, name: card.name, rulesText: card.rulesText });
           for (const p of g.printings) {
             const vData = {
               cardId: card.id,
@@ -151,6 +159,8 @@ export async function syncCatalog(db: PrismaClient, provider: CardDataProvider, 
 
     await reconcileFinishes(db);
 
+    const errata = await recordAutoErrata(db, detectTextChanges(textBefore, textAfter), now);
+
     // Cards left with no printings (e.g. upstream regrouped a name) and nothing pointing at them.
     await db.card.deleteMany({
       where: { variants: { none: {} }, deckCards: { none: {} }, metaCards: { none: {} }, rulings: { none: {} } },
@@ -161,6 +171,8 @@ export async function syncCatalog(db: PrismaClient, provider: CardDataProvider, 
       cards: groups.length,
       variants,
       removedVariants: removable.length,
+      errata: errata.recorded,
+      ...(errata.skipped ? { errataSkipped: true } : {}),
       ms: Date.now() - started,
     };
     await db.syncRun.update({

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { banKey, OFFICIAL_BANS } from "@/config/banList";
-import { currentBans, isBanned } from "./data";
+import { currentBanEntries, currentBans, isBanned } from "./data";
 
 describe("ban list", () => {
   it("matches names regardless of case, apostrophes and comma vs dash", () => {
@@ -27,5 +27,15 @@ describe("ban list", () => {
   it("has every official ban in force today with a valid date", () => {
     for (const b of OFFICIAL_BANS) expect(b.effectiveOn).toMatch(/^\d{4}-\d{2}-\d{2}$/);
     expect(currentBans(OFFICIAL_BANS, [], "2026-12-14")).toHaveLength(OFFICIAL_BANS.length);
+  });
+
+  it("gives each ban the day it started, keeping the first day when re-banned", () => {
+    const official = [{ name: "Called Shot", effectiveOn: "2026-03-31" }];
+    expect(currentBanEntries(official, [{ day: "2026-05-01", name: "Called Shot", ban: true }], "2026-12-14")).toEqual([{ name: "Called Shot", since: "2026-03-31", official: true }]);
+    const reban = [
+      { day: "2026-05-01", name: "Called Shot", ban: false },
+      { day: "2026-06-01", name: "Called Shot", ban: true },
+    ];
+    expect(currentBanEntries(official, reban, "2026-12-14")).toEqual([{ name: "Called Shot", since: "2026-06-01", official: false }]);
   });
 });

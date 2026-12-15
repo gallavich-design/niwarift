@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — Errata & bans updates itself
+
+No schema changes.
+
+- **Errata & bans** is now a read-only feed with All / Bans / Errata tabs. The manual "Add ruling" form is gone.
+- **Bans:** every card on Riot's official Standard ban list, grouped by the date its ban started, with card art; tap one to open the card.
+- **Errata:** the daily card sync now compares every card's rules text with the previous day's. A change is saved automatically as an erratum with a before/after word diff. Spacing-only changes are ignored; a sync where more than 40 cards change at once is treated as the card database reformatting and not recorded.
+- The card-sync result now reports `errata` (how many were recorded).
+
 ## 2026-12-14 — Official ban list built in
 
 No schema changes.

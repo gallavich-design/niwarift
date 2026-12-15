@@ -1,6 +1,7 @@
 // Shared helpers for the browser tests (all run against prisma/e2e.db).
 import path from "node:path";
 import { PrismaClient } from "@prisma/client";
+import { banKey, OFFICIAL_BANS } from "../src/config/banList";
 
 export const E2E_DB_URL = `file:${path.resolve(__dirname, "../prisma/e2e.db")}`;
 export const db = new PrismaClient({ datasources: { db: { url: E2E_DB_URL } } });
@@ -15,18 +16,22 @@ export const addDays = (day: string, n: number) => {
 const split = (s: string) => s.split("|").filter(Boolean);
 
 /** Builds a legal Standard list from the real catalogue: 1 Legend, 1 Chosen Champion, 39 main, 12 runes, 3 battlefields. */
+// Riot's official bans make a deck illegal, so a "legal" test deck must avoid them.
+const officiallyBanned = new Set(OFFICIAL_BANS.map((b) => banKey(b.name)));
+const notBanned = <T extends { name: string }>(c: T) => !officiallyBanned.has(banKey(c.name));
+
 export async function legalList() {
-  const legends = await db.card.findMany({ where: { type: "Legend", set: { standardLegal: true } }, include: { set: true } });
+  const legends = (await db.card.findMany({ where: { type: "Legend", set: { standardLegal: true } }, include: { set: true } })).filter(notBanned);
   for (const legend of legends) {
     const domains = split(legend.domains);
     const tags = split(legend.tags);
     const ok = (c: { domains: string }) => split(c.domains).every((d) => domains.includes(d) || d === "Colorless");
-    const pool = await db.card.findMany({ where: { set: { standardLegal: true }, type: { in: ["Unit", "Spell", "Gear"] } }, orderBy: { name: "asc" } });
+    const pool = (await db.card.findMany({ where: { set: { standardLegal: true }, type: { in: ["Unit", "Spell", "Gear"] } }, orderBy: { name: "asc" } })).filter(notBanned);
     const champ = pool.find((c) => c.type === "Unit" && c.supertype === "Champion" && split(c.tags).some((t) => tags.includes(t)) && ok(c));
     const main = pool.filter((c) => ok(c) && c.supertype !== "Champion" && c.supertype !== "Signature" && c.supertype !== "Token" && c.id !== champ?.id && !c.name.includes("//")).slice(0, 14);
     const spare = main.pop();
     const runes = await db.card.findMany({ where: { type: "Rune", supertype: "Basic" } });
-    const bfs = await db.card.findMany({ where: { type: "Battlefield", set: { standardLegal: true } }, take: 3, orderBy: { name: "asc" } });
+    const bfs = (await db.card.findMany({ where: { type: "Battlefield", set: { standardLegal: true } }, orderBy: { name: "asc" } })).filter(notBanned).slice(0, 3);
     const runeCards = domains.map((d) => runes.find((r) => split(r.domains)[0] === d));
     if (!champ || !spare || main.length < 13 || runeCards.some((r) => !r) || bfs.length < 3) continue;
     const text = [

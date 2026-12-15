@@ -133,8 +133,12 @@ export async function loadPrintingArt(db: PrismaClient, variantIds: string[]): P
  * UNBAN rulings entered under Errata & bans. For the same card on the same day, an entered ruling wins.
  */
 export async function loadBannedNames(db: PrismaClient): Promise<string[]> {
+  return (await loadCurrentBans(db)).map((b) => b.name);
+}
+
+/** Each card banned today and the day its current ban started. */
+export async function loadCurrentBans(db: PrismaClient): Promise<CurrentBan[]> {
   // Compare calendar days (Asia/Bangkok), not instants: a ban "on 26 Oct" applies all of 26 Oct.
-  const today = dayKey();
   const entered = (
     await db.rulingEvent.findMany({
       where: { type: { in: ["BAN", "UNBAN"] } },
@@ -142,7 +146,7 @@ export async function loadBannedNames(db: PrismaClient): Promise<string[]> {
       include: { cards: { include: { card: { select: { name: true } } } } },
     })
   ).flatMap((e) => e.cards.map((c) => ({ day: dayKey(e.effectiveOn), name: c.card.name, ban: e.type === "BAN" })));
-  return currentBans(OFFICIAL_BANS, entered, today);
+  return currentBanEntries(OFFICIAL_BANS, entered, dayKey());
 }
 
 export interface BanEvent {
@@ -157,15 +161,31 @@ export interface BanEvent {
  * be in the order the rulings were made.
  */
 export function currentBans(official: { name: string; effectiveOn: string }[], entered: BanEvent[], today: string): string[] {
+  return currentBanEntries(official, entered, today).map((b) => b.name);
+}
+
+export interface CurrentBan {
+  name: string;
+  since: string; // YYYY-MM-DD the current ban took effect
+  official: boolean; // from Riot's list (config/banList.ts) rather than an entered ruling
+}
+
+export function currentBanEntries(official: { name: string; effectiveOn: string }[], entered: BanEvent[], today: string): CurrentBan[] {
   const events = [
     ...official.map((b, i) => ({ day: b.effectiveOn, name: b.name, ban: true, order: 0, i })),
     ...entered.map((e, i) => ({ ...e, order: 1, i })),
   ]
     .filter((e) => e.day <= today)
     .sort((a, b) => a.day.localeCompare(b.day) || a.order - b.order || a.i - b.i);
-  const state = new Map<string, { name: string; ban: boolean }>();
-  for (const e of events) state.set(banKey(e.name), { name: e.name, ban: e.ban });
-  return [...state.values()].filter((s) => s.ban).map((s) => s.name);
+  const state = new Map<string, CurrentBan & { ban: boolean }>();
+  for (const e of events) {
+    const k = banKey(e.name);
+    const prev = state.get(k);
+    // A repeat ban of a card that's already banned keeps the original date.
+    if (e.ban && prev?.ban) continue;
+    state.set(k, { name: e.name, since: e.day, official: e.order === 0, ban: e.ban });
+  }
+  return [...state.values()].filter((s) => s.ban).map(({ name, since, official }) => ({ name, since, official }));
 }
 
 /** Whether a card is banned today, given loadBannedNames' result. */
