@@ -162,9 +162,7 @@ document them in `.env.example`.
 - `src/config/rotation.ts` — Standard rotation dates per set (`TODO verify`)
 - `src/config/domains.ts` — domain accent colours (one tokens file)
 - `.interface-design/system.md` — design system decisions
-- `prisma/schema.prisma` — domain model; money is always integer minor units + currency code. Tables for
-  the removed collection, sealed, meta, events, watchlist and alerts screens are still in the schema
-  (unused) so existing databases keep their data.
+- `prisma/schema.prisma` — domain model; money is always integer minor units + currency code.
 
 ## Deploy (get your own link)
 

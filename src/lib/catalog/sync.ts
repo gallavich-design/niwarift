@@ -124,7 +124,7 @@ async function syncCatalogUncached(db: PrismaClient, provider: CardDataProvider,
             // refresh shared printing data on all of them; create only when the printing is new.
             let updated = await tx.cardVariant.updateMany({ where: { sourceId: p.sourceId, isUserCreated: false }, data: vData });
             // The main database just added a printing we'd been carrying from TCGplayer: adopt those
-            // variants (same TCGplayer product) so lots, decks and watches keep pointing at them.
+            // variants (same TCGplayer product) so decks and trade lists keep pointing at them.
             if (updated.count === 0 && p.tcgplayerId && !p.sourceId.startsWith(TCG_SOURCE_PREFIX)) {
               const interim = await tx.cardVariant.findMany({ where: { sourceId: `${TCG_SOURCE_PREFIX}${p.tcgplayerId}` } });
               for (const v of interim) {
@@ -156,13 +156,13 @@ async function syncCatalogUncached(db: PrismaClient, provider: CardDataProvider,
     const live = new Set(printings.map((p) => p.sourceId));
     const stale = await db.cardVariant.findMany({
       where: { sourceId: { not: null }, isUserCreated: false },
-      select: { id: true, sourceId: true, _count: { select: { lots: true, deckCards: true, watches: true } } },
+      select: { id: true, sourceId: true, _count: { select: { deckCards: true, tradeItems: true } } },
     });
     // If TCGplayer couldn't be reached this run, its printings are missing from `live` for that
     // reason only — keep them rather than treat them as gone.
     const tcgDown = "tcgplayerReachable" in provider && typeof provider.tcgplayerReachable === "function" && !provider.tcgplayerReachable();
     const removable = stale.filter(
-      (v) => !live.has(v.sourceId!) && v._count.lots + v._count.deckCards + v._count.watches === 0 && !(tcgDown && v.sourceId!.startsWith(TCG_SOURCE_PREFIX)),
+      (v) => !live.has(v.sourceId!) && v._count.deckCards + v._count.tradeItems === 0 && !(tcgDown && v.sourceId!.startsWith(TCG_SOURCE_PREFIX)),
     );
     if (removable.length) await db.cardVariant.deleteMany({ where: { id: { in: removable.map((v) => v.id) } } });
 
@@ -172,7 +172,7 @@ async function syncCatalogUncached(db: PrismaClient, provider: CardDataProvider,
 
     // Cards left with no printings (e.g. upstream regrouped a name) and nothing pointing at them.
     await db.card.deleteMany({
-      where: { variants: { none: {} }, deckCards: { none: {} }, metaCards: { none: {} }, rulings: { none: {} } },
+      where: { variants: { none: {} }, deckCards: { none: {} }, rulings: { none: {} } },
     });
 
     const result: SyncResult = {

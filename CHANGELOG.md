@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — Old tables removed from the database
+
+- Migration `20261215080000_drop_removed_features` drops the tables of the features removed earlier (StorageLocation, Order, Lot, Sale, SaleAllocation, SealedProduct, SealedPriceSnapshot, PackOpening, MetaDeck, MetaDeckCard, Alert, WatchItem, Venue, Event), deletes the leftover demo account and drops `User.isDemo`. The data in them is deleted permanently, as asked. Decks, trade lists, settings, prices and the card catalogue are untouched.
+- The nightly card sync now also keeps printings used in a trade list (it used to check the removed collection and watchlist tables instead).
+
 ## 2026-12-15 — Code clean-up
 
 - Removed demo mode, left over from the removed demo data: the cookie check on every page, the demo banner, the "Demo prices" source and the `demo` flag passed through prices and trade lists.
