@@ -18,13 +18,17 @@ datasource db {
 // ───────────────────────────── Users ─────────────────────────────
 
 model User {
-  id             String   @id @default(cuid())
-  email          String?  @unique // stored lowercase
+  id             String    @id @default(cuid())
+  email          String?   @unique // stored lowercase
   name           String?
   passwordHash   String? // "scrypt$N$r$p$salt$hash"; null for the old single-owner account until claimed
-  isAdmin        Boolean  @default(false) // can run syncs and set exchange-rate overrides for everyone
-  sessionVersion Int      @default(0) // bumped to sign the account out on every device
-  createdAt      DateTime @default(now())
+  isAdmin        Boolean   @default(false) // can run syncs and set exchange-rate overrides for everyone
+  sessionVersion Int       @default(0) // bumped to sign the account out on every device
+  createdAt      DateTime  @default(now())
+  lastLoginAt    DateTime? // last time this account logged in (or signed up)
+  lastSeenAt     DateTime? // last request while logged in, updated at most once an hour
+
+  passwordResets PasswordReset[]
 
   settings          Settings?
   localPriceReports LocalPriceReport[]
@@ -322,4 +326,17 @@ model SyncRun {
   finishedAt DateTime?
   ok         Boolean   @default(false)
   detail     String?
+}
+
+/// One-time password-reset links. Only a hash of the token is stored; links expire after an hour.
+model PasswordReset {
+  id        String    @id @default(cuid())
+  userId    String
+  tokenHash String    @unique
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }

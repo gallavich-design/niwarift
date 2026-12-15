@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — Users page and Forgot password
+
+- Admin-only **Users** page (`/admin/users`): name, email, deck count, joined, last login, last active; make a one-time password reset link (24 h) or delete an account and everything it saved.
+- **Forgot password?** on the log-in page emails a one-time link (60 min) when SMTP is set up (`SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, optional `MAIL_FROM`); otherwise it asks people to contact the admin. Resetting logs the account out on other devices.
+- New `User.lastLoginAt` / `lastSeenAt` columns and a `PasswordReset` table (only token hashes are stored).
+
 ## 2026-12-15 — Dark mode
 
 - Light / Dark / Match device switch at the bottom of the side menu (phones: More → Theme). Light stays the default; the choice is kept per device in the `nw_theme` cookie and applied before the page paints.

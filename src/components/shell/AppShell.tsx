@@ -14,6 +14,7 @@ import { NavProgress } from "./NavProgress";
 export interface ShellUser {
   name: string | null;
   email: string | null;
+  isAdmin?: boolean;
 }
 
 export function AppShell({ children, user, theme }: { children: React.ReactNode; user: ShellUser | null; theme: Theme }) {
@@ -21,12 +22,13 @@ export function AppShell({ children, user, theme }: { children: React.ReactNode;
   const [paletteOpen, setPaletteOpen] = useState(false);
   const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
   const PRIMARY = ["/dashboard", "/cards", "/decks", "/trade"];
-  const primary = PRIMARY.map((h) => NAV.find((n) => n.href === h)).filter((n): n is (typeof NAV)[number] => !!n);
-  const secondary = NAV.filter((n) => !PRIMARY.includes(n.href));
+  const nav = NAV.filter((n) => !n.adminOnly || user?.isAdmin);
+  const primary = PRIMARY.map((h) => nav.find((n) => n.href === h)).filter((n): n is (typeof nav)[number] => !!n);
+  const secondary = nav.filter((n) => !PRIMARY.includes(n.href));
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Log-in, sign-up and public share pages stand alone, without the app's navigation.
-  if (pathname === "/login" || pathname === "/register" || pathname.startsWith("/share/")) return <main className="min-h-dvh">{children}</main>;
+  if (["/login", "/register", "/forgot-password", "/reset-password"].includes(pathname) || pathname.startsWith("/share/")) return <main className="min-h-dvh">{children}</main>;
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_minmax(0,1fr)]">
@@ -52,7 +54,7 @@ export function AppShell({ children, user, theme }: { children: React.ReactNode;
         </div>
         <nav aria-label="Main" className="flex-1 overflow-y-auto px-3 pb-6">
           <ul className="space-y-0.5">
-            {NAV.map((item) => {
+            {nav.map((item) => {
               const Icon = item.icon;
               const active = isActive(item.href);
               return (

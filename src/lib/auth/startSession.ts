@@ -10,6 +10,8 @@ export async function startSession(user: { id: string; sessionVersion: number })
   const s = await createSession(user.id, user.sessionVersion, secret);
   const proto = (await headers()).get("x-forwarded-proto") ?? "http";
   (await cookies()).set(SESSION_COOKIE, s.value, { httpOnly: true, sameSite: "lax", secure: proto === "https", path: "/", expires: s.expires });
+  const now = new Date();
+  await db.user.update({ where: { id: user.id }, data: { lastLoginAt: now, lastSeenAt: now } });
 }
 
 /** The account of the original single-owner install, while nobody has claimed it. */

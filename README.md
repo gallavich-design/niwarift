@@ -175,6 +175,8 @@ serverless hosts have no persistent disk — they'd need the Postgres route belo
 | Variable | What |
 | --- | --- |
 | `AUTH_SECRET` | Long random string that signs log-in sessions (`openssl rand -base64 32`). The server won't start without it (or `APP_PASSWORD`). |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Optional. Email for **Forgot password** links, e.g. `smtp.gmail.com`, `465`, a Gmail address and a Google *app password*. Without them, the admin makes reset links on the Users page. |
+| `APP_URL` | Optional. The site's public address for links in emails; defaults to `https://<fly app>.fly.dev`. |
 | `APP_PASSWORD` | Optional. Only used to claim the data from before accounts existed (Settings → Existing data). |
 | `CRON_SECRET` | Long random string the daily sync must send as `Authorization: Bearer …`. |
 | `DATABASE_URL` | Set by the Docker image to `file:/data/rift-ledger.db` — keep `/data` on a volume. |

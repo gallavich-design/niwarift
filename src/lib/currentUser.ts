@@ -1,4 +1,4 @@
-// Who is signed in. Pages and actions call these; nothing here writes to the database.
+// Who is signed in. Pages and actions call these. The only write is a once-an-hour "last seen" stamp.
 
 import { cache } from "react";
 import { cookies } from "next/headers";
@@ -13,6 +13,8 @@ export interface CurrentUser {
   isAdmin: boolean;
 }
 
+const SEEN_EVERY_MS = 60 * 60 * 1000;
+
 /** The signed-in user for this request, or null (once per request). */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const secret = sessionSecret();
@@ -25,8 +27,11 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   }
   const s = await verifySession(value, secret);
   if (!s) return null;
-  const u = await db.user.findUnique({ where: { id: s.userId }, select: { id: true, email: true, name: true, isAdmin: true, sessionVersion: true, passwordHash: true } });
+  const u = await db.user.findUnique({ where: { id: s.userId }, select: { id: true, email: true, name: true, isAdmin: true, sessionVersion: true, passwordHash: true, lastSeenAt: true } });
   if (!u || !u.passwordHash || u.sessionVersion !== s.version) return null;
+  if (!u.lastSeenAt || Date.now() - u.lastSeenAt.getTime() > SEEN_EVERY_MS) {
+    db.user.update({ where: { id: u.id }, data: { lastSeenAt: new Date() } }).catch(() => {}); // best effort, not awaited
+  }
   return { id: u.id, email: u.email, name: u.name, isAdmin: u.isAdmin };
 });
 

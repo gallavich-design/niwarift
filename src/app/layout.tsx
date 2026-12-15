@@ -32,7 +32,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en" data-theme={theme}>
       <body>
-        <AppShell user={user ? { name: user.name, email: user.email } : null} theme={theme}>{children}</AppShell>
+        <AppShell user={user ? { name: user.name, email: user.email, isAdmin: user.isAdmin } : null} theme={theme}>{children}</AppShell>
         <ServiceWorker />
       </body>
     </html>
