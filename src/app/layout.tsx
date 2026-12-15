@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/shell/AppShell";
 import { ServiceWorker } from "@/components/shell/ServiceWorker";
+import { getCurrentUser } from "@/lib/currentUser";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -17,10 +18,11 @@ export const viewport: Viewport = {
 };
 
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const user = await getCurrentUser();
   return (
     <html lang="en">
       <body>
-        <AppShell>{children}</AppShell>
+        <AppShell user={user ? { name: user.name, email: user.email } : null}>{children}</AppShell>
         <ServiceWorker />
       </body>
     </html>

@@ -4,13 +4,13 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { getCurrentUserId, requireUserId } from "@/lib/currentUser";
 import { quoteVariants } from "@/lib/prices/quote";
 import type { Result } from "@/lib/result";
 
 /** Unit prices in the display currency — the same numbers card pages show. */
 export async function quoteTrade(variantIds: string[]) {
-  const userId = await getCurrentUserId();
+  const userId = await getCurrentUserId(); // the calculator works without an account
   return quoteVariants(db, userId, variantIds.slice(0, 500));
 }
 
@@ -24,7 +24,7 @@ const ItemInput = z.object({
 export async function addTradeItem(payload: z.input<typeof ItemInput>): Promise<Result> {
   const p = ItemInput.safeParse(payload);
   if (!p.success) return { ok: false, message: p.error.issues[0].message };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   if (!(await db.cardVariant.findUnique({ where: { id: p.data.variantId }, select: { id: true } }))) return { ok: false, message: "That card no longer exists." };
   await db.tradeListItem.upsert({
     where: { userId_kind_variantId: { userId, kind: p.data.kind, variantId: p.data.variantId } },
@@ -37,7 +37,7 @@ export async function addTradeItem(payload: z.input<typeof ItemInput>): Promise<
 
 export async function setTradeItemQty(id: string, quantity: number): Promise<Result> {
   if (!Number.isInteger(quantity) || quantity < 0 || quantity > 999) return { ok: false, message: "Whole number, 0–999" };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   if (quantity === 0) await db.tradeListItem.deleteMany({ where: { id, userId } });
   else await db.tradeListItem.updateMany({ where: { id, userId }, data: { quantity } });
   revalidatePath("/trade", "layout");
@@ -45,7 +45,7 @@ export async function setTradeItemQty(id: string, quantity: number): Promise<Res
 }
 
 export async function setTradeSharing(on: boolean): Promise<Result<{ token: string | null }>> {
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const s = await db.settings.upsert({ where: { userId }, update: {}, create: { userId } });
   const token = on ? (s.tradeShareToken ?? randomBytes(12).toString("base64url")) : null;
   await db.settings.update({ where: { userId }, data: { tradeShareToken: token } });

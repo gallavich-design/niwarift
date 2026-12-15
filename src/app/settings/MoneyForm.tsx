@@ -11,10 +11,12 @@ export function MoneyForm({
   initial,
   sources,
   dailyRates,
+  isAdmin,
 }: {
   initial: { displayCurrency: string; defaultValuationSource: string; fxOverrides: Record<string, number>; conditionMultipliers: Record<string, number> };
   sources: string[];
   dailyRates: { quote: string; rateE6: number; day: string | null; source: string }[];
+  isAdmin: boolean;
 }) {
   const [currency, setCurrency] = useState<Currency>(initial.displayCurrency as Currency);
   const [source, setSource] = useState(initial.defaultValuationSource);
@@ -46,9 +48,10 @@ export function MoneyForm({
         <Segmented label="Price cards at" name="valuation" value={source} onChange={setSource} options={sources.map((s) => ({ value: s, label: SOURCE_LABEL[s] }))} />
       </div>
 
+      {isAdmin && (
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Exchange rates</legend>
-        <p className="mb-3 text-xs text-ink-3">Leave blank to use the daily rate. A value here overrides it until you clear it.</p>
+        <p className="mb-3 text-xs text-ink-3">Leave blank to use the daily rate. A value here overrides it for everyone until you clear it.</p>
         <div className="grid gap-3 sm:grid-cols-2">
           {(["THB", "EUR"] as const).map((q) => {
             const daily = dailyRates.find((r) => r.quote === q);
@@ -68,6 +71,7 @@ export function MoneyForm({
           })}
         </div>
       </fieldset>
+      )}
 
       <fieldset>
         <legend className="mb-1 text-sm font-medium">Condition value</legend>

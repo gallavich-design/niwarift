@@ -9,6 +9,7 @@ export async function GET(req: Request) {
   const ids = (new URL(req.url).searchParams.get("ids") ?? "").split(",").filter(Boolean).slice(0, 50);
   if (!ids.length) return NextResponse.json({ cards: [], pricing: [] });
   const userId = await getCurrentUserId();
+  if (!userId) return NextResponse.json({ error: "Log in first." }, { status: 401 });
   const settings = await getSettings(db, userId);
   const fx = await getFx(db, settings.fxOverrides);
   const [cards, pricing] = await Promise.all([

@@ -3,7 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { requireAdmin, requireUserId } from "@/lib/currentUser";
 import { CONDITIONS, CURRENCIES } from "@/lib/domain/enums";
 import { runPriceJob } from "@/lib/prices/job";
 import { syncRiotErrata } from "@/lib/rulings/riotErrata";
@@ -18,6 +18,7 @@ export interface ActionState {
 
 export async function runCatalogSync(): Promise<ActionState> {
   try {
+    await requireAdmin();
     const r = await syncCatalog(db, catalogProvider());
     const errata = await syncRiotErrata(db).catch(() => null);
     revalidatePath("/", "layout");
@@ -66,11 +67,14 @@ export async function saveMoneySettings(payload: MoneyPayload): Promise<ActionSt
     else if (r != null) fxOverrides[q] = r;
   }
   if (Object.keys(fieldErrors).length) return { ok: false, message: "Check the highlighted fields.", fieldErrors };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
+  const user = await db.user.findUnique({ where: { id: userId }, select: { isAdmin: true } });
+  // Exchange-rate overrides apply to everyone, so only the admin's are saved.
+  const fx = user?.isAdmin ? { fxOverrides: JSON.stringify(fxOverrides) } : {};
   await db.settings.upsert({
     where: { userId },
-    update: { displayCurrency: m.displayCurrency, defaultValuationSource: m.defaultValuationSource, fxOverrides: JSON.stringify(fxOverrides), conditionMultipliers: JSON.stringify(m.multipliers) },
-    create: { userId, displayCurrency: m.displayCurrency, defaultValuationSource: m.defaultValuationSource, fxOverrides: JSON.stringify(fxOverrides), conditionMultipliers: JSON.stringify(m.multipliers) },
+    update: { displayCurrency: m.displayCurrency, defaultValuationSource: m.defaultValuationSource, conditionMultipliers: JSON.stringify(m.multipliers), ...fx },
+    create: { userId, displayCurrency: m.displayCurrency, defaultValuationSource: m.defaultValuationSource, conditionMultipliers: JSON.stringify(m.multipliers), ...fx },
   });
   revalidatePath("/", "layout");
   return { ok: true, message: "Saved." };
@@ -78,6 +82,7 @@ export async function saveMoneySettings(payload: MoneyPayload): Promise<ActionSt
 
 export async function runPriceSync(): Promise<ActionState> {
   try {
+    await requireAdmin();
     const r = await runPriceJob(db);
     revalidatePath("/", "layout");
     return { ok: true, message: `Prices for ${r.day}: ${r.snapshots.toLocaleString("en-US")} printings priced.${r.warnings.length ? " " + r.warnings.join(" ") : ""}` };

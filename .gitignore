@@ -53,3 +53,4 @@ prisma/e2e.db*
 *.db
 *.db-journal
 scripts/tmp
+e2e/.auth/

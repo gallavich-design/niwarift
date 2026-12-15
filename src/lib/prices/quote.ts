@@ -15,13 +15,13 @@ export interface UnitQuote {
   detail?: string;
 }
 
-export async function valuationSource(db: PrismaClient, userId: string) {
+export async function valuationSource(db: PrismaClient, userId: string | null) {
   const settings = await getSettings(db, userId);
   const sources = await availableSources(db, userId);
   return sources.includes(settings.defaultValuationSource) ? settings.defaultValuationSource : sources[0];
 }
 
-export async function quoteVariants(db: PrismaClient, userId: string, variantIds: string[], currency?: string) {
+export async function quoteVariants(db: PrismaClient, userId: string | null, variantIds: string[], currency?: string) {
   const settings = await getSettings(db, userId);
   const target = currency ?? settings.displayCurrency;
   const source = await valuationSource(db, userId);

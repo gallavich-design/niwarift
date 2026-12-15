@@ -4,7 +4,7 @@ import { randomBytes } from "node:crypto";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { requireUserId, SignInRequired } from "@/lib/currentUser";
 import { dayKey, dayToDate } from "@/config/app";
 import { getSearchIndex } from "@/lib/catalog/search";
 import { parseDecklistText } from "@/lib/decks/parse";
@@ -26,7 +26,7 @@ const LineInput = z.object({
 });
 
 async function ownDeck(deckId: string) {
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const deck = await db.deck.findFirst({ where: { id: deckId, userId } });
   if (!deck) throw new Error("That deck no longer exists.");
   return { userId, deck };
@@ -87,7 +87,7 @@ const Name = z.string().trim().min(1, "Give the deck a name.").max(80, "Keep the
 export async function createDeck(payload: { name: string }): Promise<Result<{ deckId: string }>> {
   const n = Name.safeParse(payload.name);
   if (!n.success) return { ok: false, message: n.error.issues[0].message, fieldErrors: { name: n.error.issues[0].message } };
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const deck = await db.deck.create({ data: { userId, name: n.data } });
   await db.deckVersion.create({ data: { deckId: deck.id, version: 1, snapshot: "[]", diff: "[]" } });
   refresh();
@@ -102,7 +102,7 @@ export async function importDeck(payload: { name: string; text: string }): Promi
   const parsed = parseDecklistText(payload.text);
   if (!parsed.length) return { ok: false, message: "No card lines found.", fieldErrors: { text: "No card lines found — one card per line, e.g. “3 Jinx - Loose Cannon”." } };
   const r = resolveDecklist(parsed, await getSearchIndex(db));
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const deck = await db.deck.create({ data: { userId, name: n.data, pendingImportLines: JSON.stringify(r.unrecognized) } });
   await writeDeckLines(deck.id, r.lines);
   refresh(deck.id);
@@ -133,13 +133,13 @@ export async function importTournamentDeck(payload: { eventId: string; playerId:
     const name = tournamentDeckName(legend ?? s?.legend ?? deck.legend ?? "Deck", s ? { player: s.name, rank: s.rank } : null, ev.name);
     const record = s ? ` Finished #${s.rank} (${s.wins}-${s.losses}${s.draws ? `-${s.draws}` : ""}).` : "";
     const notes = `Imported from ${ev.name}, ${ev.start.slice(0, 10)}.${record} https://boundrift.com/events/${ev.id}`;
-    const userId = await getCurrentUserId();
+    const userId = await requireUserId();
     const created = await db.deck.create({ data: { userId, name, notes, pendingImportLines: JSON.stringify(r.unrecognized) } });
     await writeDeckLines(created.id, r.lines);
     refresh(created.id);
     return { ok: true, data: { deckId: created.id, matched: r.lines.length, unrecognized: r.unrecognized.length } };
   } catch (e) {
-    return { ok: false, message: e instanceof BoundriftError ? e.message : "Couldn't import that deck. Try again." };
+    return { ok: false, message: e instanceof BoundriftError || e instanceof SignInRequired ? e.message : "Couldn't import that deck. Try again." };
   }
 }
 
@@ -273,7 +273,7 @@ export async function logMatch(payload: MatchPayload): Promise<Result> {
 }
 
 export async function deleteMatch(matchId: string): Promise<Result> {
-  const userId = await getCurrentUserId();
+  const userId = await requireUserId();
   const m = await db.matchResult.findFirst({ where: { id: matchId, userId } });
   if (!m) return { ok: false, message: "That match no longer exists." };
   await db.matchResult.delete({ where: { id: m.id } });

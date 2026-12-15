@@ -130,7 +130,7 @@ function priceDays(db: PrismaClient): Promise<string[]> {
   });
 }
 
-export async function loadMarket(db: PrismaClient, userId: string, period: Period, filters: MarketFilters): Promise<{ state: MarketState; options: FilterOptions }> {
+export async function loadMarket(db: PrismaClient, userId: string | null, period: Period, filters: MarketFilters): Promise<{ state: MarketState; options: FilterOptions }> {
   const settings = await getSettings(db, userId);
   const display = settings.displayCurrency;
   const [fx, dayRows, info, sets] = await Promise.all([

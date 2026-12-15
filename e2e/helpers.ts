@@ -6,6 +6,10 @@ import { banKey, OFFICIAL_BANS } from "../src/config/banList";
 export const E2E_DB_URL = `file:${path.resolve(__dirname, "../prisma/e2e.db")}`;
 export const db = new PrismaClient({ datasources: { db: { url: E2E_DB_URL } } });
 
+/** The signed-in test account (created by global-setup.ts) and the session secret the test server uses. */
+export const E2E_AUTH_SECRET = "e2e-auth-secret";
+export const E2E_USER = { email: "e2e@example.test", name: "E2E", password: "e2e-password-123" };
+
 export const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Bangkok" }).format(new Date());
 export const addDays = (day: string, n: number) => {
   const d = new Date(`${day}T12:00:00Z`);

@@ -1,10 +1,11 @@
-// Sign-in gate. Runs on prisma/e2e.db like the other specs.
+// Accounts: open browsing, sign-up, log-in, log-out, and claiming the pre-accounts data. Runs on prisma/e2e.db.
 import { spawn, type ChildProcess } from "node:child_process";
 import path from "node:path";
 import { expect, test } from "@playwright/test";
-import { db, E2E_DB_URL } from "./helpers";
+import { db, E2E_AUTH_SECRET, E2E_DB_URL } from "./helpers";
 
 test.describe.configure({ mode: "serial" });
+test.use({ storageState: { cookies: [], origins: [] } }); // these tests start logged out
 test.afterAll(() => db.$disconnect());
 
 const ROOT = path.resolve(__dirname, "..");
@@ -34,48 +35,99 @@ async function startServer(port: number, env: Record<string, string>): Promise<C
   throw new Error(`server on ${port} didn't start`);
 }
 
-test("Sign-in gate: password required, share links stay public, no password → refuses to serve", async ({ browser }) => {
-  const owner = await db.user.findUniqueOrThrow({ where: { email: "owner@local" } });
-  await db.settings.update({ where: { userId: owner.id }, data: { tradeShareToken: "e2e-share-token" } });
+test("Visitors browse freely; saving needs an account", async ({ page }) => {
+  for (const url of ["/dashboard", "/cards", "/rulings", "/tournaments", "/trade"]) {
+    const r = await page.goto(url);
+    expect(r?.status(), url).toBe(200);
+    await expect(page).not.toHaveURL(/\/login/);
+  }
+  await expect(page.getByTestId("account-rail").getByRole("link", { name: "Log in" })).toBeVisible();
+  for (const url of ["/decks", "/decks/new", "/trade/lists", "/settings"]) {
+    await page.goto(url);
+    const u = new URL(page.url());
+    expect(u.pathname + u.search, url).toBe(`/login?next=${encodeURIComponent(url)}`);
+  }
+  expect((await page.request.get("/api/decks/cards?ids=x")).status()).toBe(401);
+});
 
-  const locked = await startServer(3101, { APP_PASSWORD: "correct horse", AUTH_SECRET: "e2e-secret" });
-  const open = await startServer(3102, {});
+test("Register, log out, log in again", async ({ page }) => {
+  const email = `new-${Date.now()}@example.test`;
+  await page.goto("/decks");
+  await page.getByRole("link", { name: "Create an account" }).click();
+  await expect(page).toHaveURL(/\/register\?next=%2Fdecks$/);
+  const form = page.getByTestId("register-form");
+  await form.getByLabel("Email").fill(email);
+  await form.getByLabel("Password", { exact: true }).fill("short");
+  await form.getByLabel("Confirm password").fill("short");
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(form.getByText(/at least 8/i).first()).toBeVisible();
+  await form.getByLabel("Password", { exact: true }).fill("a long enough password");
+  await form.getByLabel("Confirm password").fill("a long enough password");
+  await form.getByRole("button", { name: "Create account" }).click();
+  await expect(page).toHaveURL(/\/decks$/);
+  const cookie = (await page.context().cookies()).find((c) => c.name === "nw_session")!;
+  expect(cookie.httpOnly).toBe(true);
+  const user = await db.user.findUniqueOrThrow({ where: { email } });
+  expect(user.isAdmin).toBe(false);
+
+  await page.goto("/settings");
+  await expect(page.getByTestId("account-email")).toHaveText(email);
+  await expect(page.getByRole("button", { name: "Sync now" })).toHaveCount(0); // admin only
+  await page.getByRole("button", { name: "Log out", exact: true }).click();
+  await expect(page).toHaveURL(/\/dashboard$/);
+  await expect(page.getByTestId("account-rail").getByRole("link", { name: "Log in" })).toBeVisible();
+  await page.goto("/decks");
+  await expect(page).toHaveURL(/\/login\?next=%2Fdecks$/);
+
+  const login = page.getByTestId("login-form");
+  await login.getByLabel("Email").fill(email);
+  await login.getByLabel("Password").fill("wrong password");
+  await login.getByRole("button", { name: "Log in" }).click();
+  await expect(page.getByText("That email and password don't match an account.")).toBeVisible();
+  await login.getByLabel("Password").fill("a long enough password");
+  await login.getByRole("button", { name: "Log in" }).click();
+  await expect(page).toHaveURL(/\/decks$/);
+  await db.user.delete({ where: { email } });
+});
+
+test("The old owner's data can be claimed with the old site password", async ({ browser }) => {
+  const owner = await db.user.create({ data: { email: "owner@local", settings: { create: { tradeShareToken: "e2e-share-token" } } } });
+  const server = await startServer(3101, { APP_PASSWORD: "correct horse", AUTH_SECRET: E2E_AUTH_SECRET });
+  const email = `claim-${Date.now()}@example.test`;
   try {
     const page = await (await browser.newContext({ baseURL: "http://localhost:3101" })).newPage();
-    await page.goto("/decks?x=1");
-    await expect(page).toHaveURL(/\/login\?next=%2Fdecks%3Fx%3D1$/);
-    await expect(page.getByRole("navigation", { name: "Main" })).toHaveCount(0); // no app chrome before sign-in
-
-    expect((await page.request.get("/api/search?q=ab")).status()).toBe(401);
-    const share = await page.request.get("/share/trade/e2e-share-token");
-    expect(share.status()).toBe(200);
-    expect(await share.text()).toContain("Haves &amp; wants");
-    expect((await page.request.get("/manifest.webmanifest")).ok()).toBeTruthy();
-
-    await page.getByLabel("Password").fill("wrong");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page.getByText("That password isn't right.")).toBeVisible();
-    await page.getByLabel("Password").fill("correct horse");
-    await page.getByRole("button", { name: "Sign in" }).click();
-    await expect(page).toHaveURL(/\/decks\?x=1$/);
-    expect((await page.request.get("/api/search?q=ab")).ok()).toBeTruthy();
-    const cookie = (await page.context().cookies()).find((c) => c.name === "rl_session")!;
-    expect(cookie.httpOnly).toBe(true);
-
-    await page.goto("/settings#account");
-    await page.getByRole("button", { name: "Sign out on this device" }).click();
-    await expect(page).toHaveURL(/\/login$/);
-    await page.goto("/trade");
-    await expect(page).toHaveURL(/\/login\?next=%2Ftrade$/);
-
-    // Production server with no password and no explicit opt-out: refuses, except public paths.
-    const r = await fetch("http://localhost:3102/cards");
-    expect(r.status).toBe(503);
-    expect(await r.text()).toContain("Set APP_PASSWORD");
-    expect((await fetch("http://localhost:3102/share/trade/e2e-share-token")).status).toBe(200);
+    expect((await page.request.get("/share/trade/e2e-share-token")).status()).toBe(200); // share links stay public
+    await page.goto("/register?next=%2Fsettings");
+    const form = page.getByTestId("register-form");
+    await form.getByLabel("Email").fill(email);
+    await form.getByLabel("Password", { exact: true }).fill("claimer password");
+    await form.getByLabel("Confirm password").fill("claimer password");
+    await form.getByRole("button", { name: "Create account" }).click();
+    await expect(page).toHaveURL(/\/settings$/);
+    const claim = page.getByTestId("claim-form");
+    await claim.getByLabel("Old site password").fill("wrong");
+    await claim.getByRole("button", { name: /Move the existing data/ }).click();
+    await expect(claim.getByText("That isn't the old site password.")).toBeVisible();
+    await claim.getByLabel("Old site password").fill("correct horse");
+    await claim.getByRole("button", { name: /Move the existing data/ }).click();
+    await expect(page.getByTestId("claimed")).toBeVisible();
+    await expect(page.getByTestId("claim-form")).toHaveCount(0);
+    const claimed = await db.user.findUniqueOrThrow({ where: { id: owner.id } });
+    expect(claimed.email).toBe(email);
+    expect(claimed.isAdmin).toBe(true);
+    await expect(page.getByRole("button", { name: "Sync now" }).first()).toBeVisible();
   } finally {
-    stop(locked);
-    stop(open);
-    await db.settings.update({ where: { userId: owner.id }, data: { tradeShareToken: null } }); // leave sharing off for later specs
+    stop(server);
+    await db.user.deleteMany({ where: { OR: [{ id: owner.id }, { email }] } });
   }
+});
+
+test("A production server with no session secret refuses to start", async () => {
+  const child = spawn("sh", ["scripts/start-server.sh"], { cwd: ROOT, env: { ...process.env, DATABASE_URL: E2E_DB_URL, AUTH_SECRET: "", APP_PASSWORD: "", NODE_ENV: "production" } });
+  let out = "";
+  child.stdout?.on("data", (d) => (out += d));
+  child.stderr?.on("data", (d) => (out += d));
+  const code = await new Promise<number | null>((r) => child.on("exit", r));
+  expect(code).not.toBe(0);
+  expect(out).toContain("AUTH_SECRET is not set");
 });

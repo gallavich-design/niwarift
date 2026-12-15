@@ -1,6 +1,6 @@
 import { db } from "@/lib/db";
 import { getCurrentUserId } from "@/lib/currentUser";
-import { getSettings } from "@/lib/prices/data";
+import { getSettings, NOBODY } from "@/lib/prices/data";
 import { valuationSource } from "@/lib/prices/quote";
 import { SOURCE_LABEL } from "@/lib/domain/enums";
 import { PageHeader } from "@/components/ui/PageHeader";
@@ -15,7 +15,7 @@ export default async function TradePage() {
   const userId = await getCurrentUserId();
   const settings = await getSettings(db, userId);
   const source = await valuationSource(db, userId);
-  const items = await db.tradeListItem.findMany({ where: { userId }, include: { variant: { include: { card: true, set: true } } }, orderBy: { createdAt: "asc" } });
+  const items = await db.tradeListItem.findMany({ where: { userId: userId ?? NOBODY }, include: { variant: { include: { card: true, set: true } } }, orderBy: { createdAt: "asc" } });
   return (
     <div className="mx-auto max-w-[1080px] px-4 py-6 md:px-8 md:py-8">
       <PageHeader title="Trade" description={<>Prices are {SOURCE_LABEL[source] ?? source} in {settings.displayCurrency} — the same numbers as on each card&rsquo;s page.</>} />

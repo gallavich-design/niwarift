@@ -2,11 +2,11 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, CheckCircle2, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
-import { getCurrentUserId } from "@/lib/currentUser";
+import { getCurrentUser } from "@/lib/currentUser";
 import { addDays, dayKey } from "@/config/app";
 import { affectedCardIds, RULING_LABEL, type RulingType } from "@/lib/rulings/service";
 import { priceImpact } from "@/lib/rulings/rotation";
-import { getFx, getSettings } from "@/lib/prices/data";
+import { getFx, getSettings, NOBODY } from "@/lib/prices/data";
 import { convert, formatMoney } from "@/lib/money/money";
 import { SOURCE_SERIES_COLOR } from "@/config/chartColors";
 import { LineChart } from "@/components/charts/LineChart";
@@ -23,7 +23,8 @@ export default async function RulingPage({ params, searchParams }: { params: Pro
   const { saved } = await searchParams;
   const ruling = await db.rulingEvent.findUnique({ where: { id } });
   if (!ruling) notFound();
-  const userId = await getCurrentUserId();
+  const user = await getCurrentUser();
+  const userId = user?.id ?? null;
   const settings = await getSettings(db, userId);
   const fx = await getFx(db, settings.fxOverrides);
   const display = settings.displayCurrency;
@@ -33,7 +34,7 @@ export default async function RulingPage({ params, searchParams }: { params: Pro
   const listed = new Set((await db.rulingEventCard.findMany({ where: { rulingId: id }, select: { cardId: true } })).map((c) => c.cardId));
   const [cards, deckCards] = await Promise.all([
     db.card.findMany({ where: { id: { in: ids } }, include: { variants: { select: { id: true, imageUrl: true, finish: true, art: true } } }, orderBy: { name: "asc" } }),
-    db.deckCard.findMany({ where: { cardId: { in: ids }, deck: { userId } }, select: { cardId: true, deck: { select: { id: true, name: true } } } }),
+    db.deckCard.findMany({ where: { cardId: { in: ids }, deck: { userId: userId ?? NOBODY } }, select: { cardId: true, deck: { select: { id: true, name: true } } } }),
   ]);
   const decks = new Map<string, { id: string; name: string }[]>();
   for (const dc of deckCards) decks.set(dc.cardId, [...(decks.get(dc.cardId) ?? []), dc.deck]);
@@ -82,7 +83,7 @@ export default async function RulingPage({ params, searchParams }: { params: Pro
             </a>
           )}
         </div>
-        <DeleteRulingButton id={ruling.id} />
+        {user?.isAdmin && <DeleteRulingButton id={ruling.id} />}
       </div>
 
       {ruling.summary && <p className="mb-6 max-w-prose text-[15px] leading-relaxed">{ruling.summary}</p>}

@@ -1,28 +1,18 @@
 import { redirect } from "next/navigation";
-import { authConfig } from "@/lib/auth/session";
-import { BrandMark } from "@/components/shell/AppShell";
+import { getCurrentUser } from "@/lib/currentUser";
+import { safeNext } from "@/lib/auth/session";
+import { AuthCard } from "./AuthCard";
 import { LoginForm } from "./LoginForm";
 
-export const metadata = { title: "Sign in", robots: { index: false } };
+export const metadata = { title: "Log in", robots: { index: false } };
 export const dynamic = "force-dynamic";
 
 export default async function LoginPage({ searchParams }: { searchParams: Promise<{ next?: string }> }) {
   const { next } = await searchParams;
-  if (!authConfig().password) redirect("/dashboard"); // no password set → local, open install
+  if (await getCurrentUser()) redirect(safeNext(next));
   return (
-    <div className="grid min-h-dvh place-items-center px-4 py-10">
-      <div className="w-full max-w-[360px]">
-        <div className="mb-6 flex items-center gap-2">
-          <BrandMark size={32} />
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Niwarift</span>
-        </div>
-        <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
-          <h1 className="text-lg font-semibold">Sign in</h1>
-          <p className="mt-1 mb-4 text-sm text-ink-3">This app is private. Enter the app password.</p>
-          <LoginForm next={next ?? ""} />
-        </div>
-        <p className="mt-4 text-center text-xs text-ink-3">Shared deck and trade links open without signing in.</p>
-      </div>
-    </div>
+    <AuthCard title="Log in" description="Log in to save decks, keep trade lists and set your currency.">
+      <LoginForm next={next ?? ""} />
+    </AuthCard>
   );
 }
