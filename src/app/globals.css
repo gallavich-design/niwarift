@@ -131,3 +131,13 @@ body {
     transform: scaleX(0.6);
   }
 }
+
+/* Phones (iOS Safari) zoom the page into any focused field whose text is under 16px. Give fields 16px text on
+   small screens so tapping one never zooms; pinch-zoom still works. */
+@media (max-width: 767px) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
