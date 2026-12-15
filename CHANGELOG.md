@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 — Tournament decks: card preview popup
+
+- Tapping a card in a tournament decklist now opens the same card preview popup as the deck builder (picture, stats, text, set and number, copies), instead of leaving for the card page. The popup still has a "Card page" link.
+
 ## 2026-12-15 — Tournament decks: one Chosen Champion
 
 - Some tournament lists put every copy of the champion in the Chosen Champion zone, so the deck showed "Only 1 Chosen Champion — you have 2". The site now keeps one there and moves the other copies into the main deck, both on the tournament deck page and when importing.
