@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-15 — No zoom when tapping a field on phones
+
+- On screens under 768px, text fields, search boxes and dropdowns use 16px text, so iPhone Safari no longer zooms in when one is tapped. Pinch-zoom still works.
+
 ## 2026-12-15 — Accounts
 
 - Anyone can sign up with an email and password; the site-wide password gate (`src/middleware.ts`) is gone. Visitors can browse Market, Cards, Errata & bans, Tournaments and the trade calculator; decks, trade lists, settings and tournament import need an account.
