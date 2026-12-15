@@ -1,4 +1,4 @@
-# Rift Ledger — one container: Next.js server + SQLite on a mounted volume (/data).
+# Niwarift — one container: Next.js server + SQLite on a mounted volume (/data).
 # Build: docker build -t rift-ledger .
 # Run:   docker run -p 3000:3000 -v rift-data:/data -e APP_PASSWORD=… -e AUTH_SECRET=… -e CRON_SECRET=… rift-ledger
 

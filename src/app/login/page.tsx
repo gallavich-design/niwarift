@@ -1,6 +1,6 @@
 import { redirect } from "next/navigation";
 import { authConfig } from "@/lib/auth/session";
-import { LedgerMark } from "@/components/shell/AppShell";
+import { BrandMark } from "@/components/shell/AppShell";
 import { LoginForm } from "./LoginForm";
 
 export const metadata = { title: "Sign in", robots: { index: false } };
@@ -13,8 +13,8 @@ export default async function LoginPage({ searchParams }: { searchParams: Promis
     <div className="grid min-h-dvh place-items-center px-4 py-10">
       <div className="w-full max-w-[360px]">
         <div className="mb-6 flex items-center gap-2">
-          <LedgerMark />
-          <span className="text-[17px] font-semibold tracking-[-0.01em]">Rift Ledger</span>
+          <BrandMark size={32} />
+          <span className="text-[17px] font-semibold tracking-[-0.01em]">Niwarift</span>
         </div>
         <div className="rounded-[var(--radius-panel)] border border-rule bg-sheet p-5">
           <h1 className="text-lg font-semibold">Sign in</h1>

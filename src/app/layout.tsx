@@ -5,11 +5,11 @@ import { isDemoMode } from "@/lib/currentUser";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: { default: "Rift Ledger", template: "%s · Rift Ledger" },
+  title: { default: "Niwarift", template: "%s · Niwarift" },
   description: "Riftbound card prices, decks and trades",
-  applicationName: "Rift Ledger",
-  appleWebApp: { capable: true, title: "Rift Ledger", statusBarStyle: "default" },
-  icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icons/icon-192.png", sizes: "192x192" }], apple: "/icons/apple-touch-icon.png" },
+  applicationName: "Niwarift",
+  appleWebApp: { capable: true, title: "Niwarift", statusBarStyle: "default" },
+  icons: { icon: [{ url: "/favicon.ico", sizes: "16x16 32x32 48x48" }, { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }], apple: "/icons/apple-touch-icon.png" },
 };
 
 export const viewport: Viewport = {

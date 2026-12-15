@@ -1,5 +1,22 @@
 # Changelog
 
+## 2026-12-15 — Renamed to Niwarift
+
+No schema changes.
+
+- The site is now called **Niwarift**: browser tab titles, sidebar and phone header, login page, installed-app name (home screen), offline page and the "Made with Niwarift" line on exported deck images.
+- New **logo** (gold emblem: a blade in a ring on a stepped base): in the sidebar and phone header, on the login and offline pages, as the browser-tab icon (`favicon.ico`), as the home-screen app icons, and next to "Made with Niwarift" on exported deck images. The original is `assets/brand/niwarift-logo.webp`; `npx tsx scripts/make-icons.ts` regenerates every size from it.
+- Technical names stay as they were so an existing install keeps working: the database file (`rift-ledger.db`), the `RIFT_LEDGER_OPEN` setting, the package name and the Fly.io app name.
+
+## 2026-12-15 — Errata & bans updates itself
+
+No schema changes.
+
+- **Errata & bans** is now a read-only feed with All / Bans / Errata tabs. The manual "Add ruling" form is gone.
+- **Bans:** every card on Riot's official Standard ban list, grouped by the date its ban started, with card art; tap one to open the card.
+- **Errata:** the daily card sync now compares every card's rules text with the previous day's. A change is saved automatically as an erratum with a before/after word diff. Spacing-only changes are ignored; a sync where more than 40 cards change at once is treated as the card database reformatting and not recorded.
+- The card-sync result now reports `errata` (how many were recorded).
+
 ## 2026-12-14 — Official ban list built in
 
 No schema changes.

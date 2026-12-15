@@ -13,25 +13,22 @@ async function importDeck(page: Page, name: string, text: string) {
   return page.url();
 }
 
-async function addRuling(page: Page, opts: { type: "Errata" | "Ban" | "Rotation"; title: string; date?: string; card?: string; setCode?: string; newText?: (old: string) => string }) {
-  await page.goto("/rulings/new");
-  await page.getByText(opts.type, { exact: true }).click();
-  await page.getByLabel("Title").fill(opts.title);
-  if (opts.date) await page.getByLabel("Takes effect").fill(opts.date);
-  if (opts.card) {
-    await page.getByPlaceholder("Type a card name").fill(opts.card);
-    await page.getByRole("option").filter({ hasText: opts.card }).first().getByRole("button").click();
-    await expect(page.getByRole("button", { name: `Remove ${opts.card}` })).toBeVisible();
-  }
-  if (opts.setCode) await page.getByLabel("Set leaving Standard").selectOption(opts.setCode);
-  if (opts.newText) {
-    const oldBox = page.getByLabel("Old text");
-    await expect(oldBox).not.toHaveValue("");
-    await page.getByLabel("New text").fill(opts.newText(await oldBox.inputValue()));
-  }
-  await page.getByRole("button", { name: "Save ruling" }).click();
-  await expect(page).toHaveURL(/\/rulings\/[^/]+\?saved=/);
-  return page.url().split("?")[0];
+// Rulings now arrive automatically (official ban list, card-sync errata); tests insert them directly.
+async function addRuling(opts: { type: "ERRATA" | "BAN" | "ROTATION"; title: string; date?: string; card?: string; setCode?: string; newText?: (old: string) => string }) {
+  const card = opts.card ? await db.card.findFirstOrThrow({ where: { name: opts.card } }) : null;
+  const r = await db.rulingEvent.create({
+    data: {
+      type: opts.type,
+      title: opts.title,
+      effectiveOn: new Date(`${opts.date ?? today}T00:00:00Z`),
+      setCode: opts.setCode ?? null,
+      oldText: opts.newText ? card!.rulesText : null,
+      newText: opts.newText ? opts.newText(card!.rulesText ?? "") : null,
+      cards: card ? { create: [{ cardId: card.id }] } : undefined,
+    },
+  });
+  if (opts.setCode) await db.set.update({ where: { code: opts.setCode }, data: { rotatesOn: r.effectiveOn } });
+  return `/rulings/${r.id}`;
 }
 
 async function deleteRuling(page: Page, url: string) {
@@ -50,11 +47,10 @@ test("a ban on a card in my deck marks the deck not legal", async ({ page }) => 
   await expect(page.getByTestId("legal-badge")).toHaveText("Legal");
 
   const card = list.main[0];
-  const ruling = await addRuling(page, { type: "Ban", title: "E2E ban list", card });
-  await expect(page.getByRole("status")).toContainText("Saved.");
+  const ruling = await addRuling({ type: "BAN", title: "E2E ban list", card });
 
   await page.goto("/rulings");
-  await expect(page.getByTestId("rulings")).toContainText("E2E ban list");
+  await expect(page.getByTestId("ban-list")).toContainText(card);
 
   await page.goto(deckUrl);
   await expect(page.getByTestId("legal-badge")).not.toHaveText("Legal");
@@ -69,7 +65,10 @@ test("a ban on a card in my deck marks the deck not legal", async ({ page }) => 
 
 test("an errata shows the old vs new text diff on the card page", async ({ page }) => {
   const card = await db.card.findFirst({ where: { name: list.main[1] } });
-  await addRuling(page, { type: "Errata", title: "E2E errata", card: card!.name, newText: (old) => `${old} Then draw 1.` });
+  await addRuling({ type: "ERRATA", title: "E2E errata", card: card!.name, newText: (old) => `${old} Then draw 1.` });
+  await page.goto("/rulings?show=errata");
+  await expect(page.getByTestId("errata-item").first()).toContainText(card!.name);
+  await expect(page.getByTestId("errata-item").first().getByTestId("errata-diff").locator("ins")).toContainText("Then");
   await page.goto(`/cards/${card!.id}`);
   const diff = page.getByTestId("errata-diff");
   await expect(diff).toBeVisible();
@@ -83,7 +82,7 @@ test("a rotation date shows 'rotates in N months' on decks and on the card page"
   const legend = await db.card.findFirst({ where: { name: list.legend }, include: { set: true } });
 
   const date = addDays(today, 95);
-  const ruling = await addRuling(page, { type: "Rotation", title: "E2E rotation", date, setCode: legend!.set.code });
+  const ruling = await addRuling({ type: "ROTATION", title: "E2E rotation", date, setCode: legend!.set.code });
   await page.goto(deckUrl);
   await expect(page.getByTestId("deck-notices")).toContainText(/rotates? in 3 months/);
   await page.goto(`/cards/${legend!.id}`);
@@ -91,10 +90,17 @@ test("a rotation date shows 'rotates in N months' on decks and on the card page"
   await deleteRuling(page, ruling);
 });
 
+test("Riot's official bans are listed without entering anything", async ({ page }) => {
+  await page.goto("/rulings?show=bans");
+  await expect(page.getByTestId("ban-list")).toContainText("Banned in Standard");
+  await expect(page.getByTestId("banned-card").first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "Add ruling" })).toHaveCount(0);
+});
+
 test.describe("phone width", () => {
   test.use({ viewport: { width: 375, height: 812 } });
   test("no horizontal scroll on the new pages, and the More menu reaches every screen", async ({ page }) => {
-    for (const p of ["/rulings", "/rulings/new"]) {
+    for (const p of ["/rulings", "/rulings?show=errata"]) {
       await page.goto(p);
       await page.waitForLoadState("networkidle");
       expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), p).toBeLessThanOrEqual(0);

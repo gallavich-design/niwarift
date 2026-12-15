@@ -1,4 +1,4 @@
-// Rift Ledger — domain schema.
+// Niwarift — domain schema.
 // Conventions:
 //  * Money = integer minor units (cents / satang) + ISO currency code. Never floats.
 //  * Enum-like fields are Strings (SQLite has no enums); allowed values live in src/lib/domain/enums.ts.

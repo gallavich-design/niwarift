@@ -65,6 +65,13 @@ async function loadFonts() {
   return fonts;
 }
 
+let logo: string | null = null;
+/** The Niwarift logo as a data URI for the footer (public/logo.png). */
+async function loadLogo() {
+  logo ??= `data:image/png;base64,${(await readFile(path.join(process.cwd(), "public/logo.png"))).toString("base64")}`;
+  return logo;
+}
+
 function frameBackground(domains: string[]) {
   const ds = domains.length ? domains : ["Colorless"];
   if (ds.length === 1) return domainColor(ds[0]).solid;
@@ -111,7 +118,7 @@ export async function renderDeckImage(input: DeckImageInput): Promise<ImageRespo
   const groups = groupCards(input.cards, input.grouping ?? "section");
   const l = fitLayout(groups);
   const flat = groups.flatMap((g) => g.cards);
-  const [arts, fontData] = await Promise.all([mapLimit(flat, 8, (c) => cardArt(c.imageUrl, l.artW)), loadFonts()]);
+  const [arts, fontData, logoSrc] = await Promise.all([mapLimit(flat, 8, (c) => cardArt(c.imageUrl, l.artW)), loadFonts(), loadLogo().catch(() => null)]);
   const artOf = new Map(flat.map((c, i) => [`${c.section}|${c.cardId}`, arts[i]]));
 
   const count = (s: Section) => input.cards.filter((c) => c.section === s).reduce((a, c) => a + c.quantity, 0);
@@ -149,7 +156,11 @@ export async function renderDeckImage(input: DeckImageInput): Promise<ImageRespo
           ))}
         </div>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", height: FOOTER, fontSize: 20, color: pal.ink3 }}>
-          <span>Made with Rift Ledger</span>
+          <span style={{ display: "flex", alignItems: "center", gap: 10 }}>
+            {/* eslint-disable-next-line @next/next/no-img-element -- rendered by next/og, not the browser */}
+            {logoSrc && <img src={logoSrc} width={32} height={32} alt="" />}
+            Made with Niwarift
+          </span>
           <span>{input.dateLabel}</span>
         </div>
       </div>

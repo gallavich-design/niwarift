@@ -59,7 +59,7 @@ export default async function RulingPage({ params, searchParams }: { params: Pro
   return (
     <div className="mx-auto max-w-[880px] px-4 py-6 md:px-8 md:py-8">
       <Link href="/rulings" className="mb-5 inline-flex items-center gap-1.5 text-sm text-ink-3 hover:text-ink">
-        <ArrowLeft size={15} aria-hidden /> Errata, bans &amp; rotation
+        <ArrowLeft size={15} aria-hidden /> Errata &amp; bans
       </Link>
       {saved != null && (
         <p role="status" className="mb-5 flex items-center gap-2 rounded-[var(--radius-panel)] border border-gain/30 bg-gain-tint px-4 py-3 text-sm text-gain">

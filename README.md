@@ -1,4 +1,6 @@
-# Rift Ledger
+# Niwarift
+
+_Formerly Rift Ledger. Technical names (the `rift-ledger.db` database file, the `RIFT_LEDGER_OPEN` setting, the package and Fly app names) keep the old name so existing installs keep working._
 
 A Riftbound card price checker, deck builder and trade helper. Light mode only.
 
@@ -34,7 +36,7 @@ overrides are entered by you.
 | `npm run e2e` | Playwright tests. Needs `npm run build`, synced cards and prices. Runs on a copy (`prisma/e2e.db`), never your data. |
 | `npm run typecheck` / `lint` | TypeScript / ESLint |
 | `npm run sync:cards && npm run sync:prices` | Fill a new database (the Docker image does this on first boot) |
-| `npx tsx scripts/make-icons.ts` | Re-render the PWA PNG icons from `public/icon.svg` |
+| `npx tsx scripts/make-icons.ts` | Re-render the logo, favicon and app icons from `assets/brand/niwarift-logo.webp` |
 
 ## Keeping card data fresh
 
@@ -127,14 +129,21 @@ document them in `.env.example`.
 
 ## Errata, bans and rotation
 
-- **Errata & bans → Add ruling** (`/rulings`) records errata, bans, unbans and rotations. Errata show
-  as an old-vs-new text diff on the card page; bans make decks illegal immediately; a rotation ruling
-  sets that set's rotation date (overriding `config/rotation.ts`).
-- **Official bans** are built in (`src/config/banList.ts`, Riot's Standard ban list with effective
-  dates) and make decks illegal on their effective day, on the Decks list, deck page, share page and
-  deck image. A BAN or UNBAN ruling entered under Errata & bans is merged with that list by date, so
-  you can add a new ban before the list is updated, or lift one. Card names match loosely (case,
-  apostrophes, "," vs "-").
+**Errata & bans** (`/rulings`) updates itself; nothing is entered by hand.
+
+- **Bans** come from Riot's official Standard ban list in `src/config/banList.ts` (cards and
+  battlefields, each from its effective day), grouped by ban date. They make decks illegal on the
+  Decks list, deck page, share page and deck image. Card names match loosely (case, apostrophes,
+  "," vs "-"). When Riot announces a new ban wave, add it to that file.
+- **Errata** are found by the daily card sync (`src/lib/rulings/autoErrata.ts`): when a card's
+  rules text changes in the card database, it's saved as an erratum dated that day, with the old
+  and new text shown as a word-level before/after. Spacing-only changes are ignored, and a sync where
+  more than 40 cards change at once is treated as the database reformatting and recorded as none.
+  A wrong one can be deleted from its detail page.
+- Errata from before this feature (already in the card text when it was first synced) can't be
+  detected, so the list starts empty and fills in from now on.
+- Rotation dates come from `config/rotation.ts`. Rulings entered earlier (bans, unbans, rotations)
+  are kept and still apply.
 
 ## Trade
 
@@ -156,7 +165,7 @@ document them in `.env.example`.
 
 ## Deploy (get your own link)
 
-Rift Ledger is one Node server plus a SQLite file, so it needs a host that keeps a disk between
+Niwarift is one Node server plus a SQLite file, so it needs a host that keeps a disk between
 restarts: **Fly.io** (config included), **Railway**, or any small VPS with Docker. (Vercel and other
 serverless hosts have no persistent disk — they'd need the Postgres route below.)
 

@@ -11,7 +11,7 @@ export async function middleware(req: NextRequest) {
   if (!password) {
     if (openWithoutPassword() || isPublicPath(pathname)) return NextResponse.next();
     return new NextResponse(
-      "Rift Ledger is not protected. Set APP_PASSWORD (and AUTH_SECRET) in the environment and restart — see README → Deploy. For a trusted local machine only, RIFT_LEDGER_OPEN=1 runs it without a password.",
+      "Niwarift is not protected. Set APP_PASSWORD (and AUTH_SECRET) in the environment and restart — see README → Deploy. For a trusted local machine only, RIFT_LEDGER_OPEN=1 runs it without a password.",
       { status: 503, headers: { "content-type": "text/plain; charset=utf-8" } },
     );
   }

@@ -30,8 +30,8 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
       {/* Desktop rail — same canvas as content, separated by a rule */}
       <aside className="sticky top-0 hidden h-dvh flex-col border-r border-rule md:flex">
         <div className="flex h-14 items-center gap-2 px-5">
-          <LedgerMark />
-          <span className="text-[15px] font-semibold tracking-[-0.01em]">Rift Ledger</span>
+          <BrandMark />
+          <span className="text-[15px] font-semibold tracking-[-0.01em]">Niwarift</span>
         </div>
         <div className="px-3 pb-3">
           <button
@@ -71,8 +71,8 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
 
       {/* Mobile top bar */}
       <header className="sticky top-0 z-20 flex h-12 items-center gap-2 border-b border-rule bg-paper/95 px-4 backdrop-blur md:hidden">
-        <LedgerMark />
-        <span className="flex-1 text-[15px] font-semibold">Rift Ledger</span>
+        <BrandMark />
+        <span className="flex-1 text-[15px] font-semibold">Niwarift</span>
         <button
           type="button"
           onClick={() => setPaletteOpen(true)}
@@ -150,13 +150,7 @@ export function AppShell({ children, demo = false }: { children: React.ReactNode
   );
 }
 
-export function LedgerMark() {
-  // Two offset card outlines — a ledger of cards.
-  return (
-    <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden>
-      <rect x="6.5" y="2.5" width="12" height="16" rx="2" fill="none" stroke="var(--ink-3)" />
-      <rect x="3.5" y="4.5" width="12" height="16" rx="2" fill="var(--sheet)" stroke="var(--ink)" />
-      <path d="M6.5 15.5l2.5-3 2 2 2.5-4" fill="none" stroke="var(--quill)" strokeWidth="1.5" strokeLinecap="round" />
-    </svg>
-  );
+export function BrandMark({ size = 28 }: { size?: number }) {
+  // eslint-disable-next-line @next/next/no-img-element -- a tiny static logo; next/image adds nothing here
+  return <img src="/logo.png" width={size} height={size} alt="" aria-hidden className="shrink-0" />;
 }
