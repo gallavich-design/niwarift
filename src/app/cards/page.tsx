@@ -1,5 +1,11 @@
 import Link from "next/link";
 import { X } from "lucide-react";
+import { cookies } from "next/headers";
+import { CardSizeControl } from "@/components/cards/CardSizeControl";
+import { CARD_SIZE_COOKIE, cardSizeFrom } from "@/lib/cardSize";
+import { getCurrentUserId } from "@/lib/currentUser";
+import { quoteVariants } from "@/lib/prices/quote";
+import { formatMoney } from "@/lib/money/money";
 import { db } from "@/lib/db";
 import { searchCards } from "@/lib/catalog/search";
 import { CardArt, Ticker } from "@/components/cards/bits";
@@ -66,9 +72,10 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
   const facets = facetCounts(pool, filters);
   const total = ids.length;
   const pageIds = ids.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
-  const rows = await db.card.findMany({ where: { id: { in: pageIds } }, select });
+  const [rows, size, userId] = await Promise.all([db.card.findMany({ where: { id: { in: pageIds } }, select }), cookies().then((c) => cardSizeFrom(c.get(CARD_SIZE_COOKIE)?.value)), getCurrentUserId()]);
   const byId = new Map(rows.map((r) => [r.id, r]));
   const cards = pageIds.map((id) => byId.get(id)).filter((r): r is NonNullable<typeof r> => !!r);
+  const prices = await cardPrices(cards, userId);
   const setName = new Map(sets.map((s) => [s.code, s.name]));
   const chips = activeChips(filters, setName);
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -153,16 +160,32 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
               action={{ href: "/cards", label: "Clear all" }}
             />
           ) : (
-            <ul className="mt-6 grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6">
+            <>
+            <div className="mt-5 mb-3 flex items-center justify-between gap-3">
+              <p className="text-sm text-ink-3">{q ? "Best matches first" : "By set and card number"}</p>
+              <CardSizeControl initial={size} gridId="card-grid" />
+            </div>
+            <ul id="card-grid" className="card-grid" data-size={size}>
               {cards.map((c, i) => (
                 <li key={c.id} className="min-w-0">
                   <Link href={`/cards/${c.id}`} className="group block rounded-[var(--radius-art)]">
                     <span className="relative block">
-                      <CardArt src={c.imageUrl} alt={c.name} landscape={c.orientation === "landscape"} priority={i < 6} width={200} className="group-hover:ring-rule-strong" />
+                      <CardArt src={c.imageUrl} alt={c.name} landscape={c.orientation === "landscape"} priority={i < 6} width={size >= 4 ? 420 : size === 3 ? 220 : 160} className="group-hover:ring-rule-strong" />
                       <DomainStripe domains={c.domains} className="absolute inset-x-3 top-0 h-[3px] overflow-hidden rounded-b-[2px]" />
+                      {prices.has(c.id) && (
+                        <span
+                          className={cn(
+                            "num absolute bottom-[6%] left-[5%] rounded-full bg-ink/80 font-medium text-white shadow-sm ring-1 ring-white/15 backdrop-blur-[2px]",
+                            size <= 1 ? "px-1.5 py-px text-[10px]" : size === 2 ? "px-2 py-0.5 text-[11px]" : "px-2.5 py-0.5 text-xs",
+                          )}
+                          data-testid="card-price"
+                        >
+                          {prices.get(c.id)}
+                        </span>
+                      )}
                     </span>
-                    <span className="mt-2 block truncate text-sm font-medium group-hover:text-quill">{c.name}</span>
-                    <span className="mt-1 flex items-center gap-1.5 text-xs text-ink-3">
+                    <span className={cn("mt-2 block truncate font-medium group-hover:text-quill", size <= 1 ? "mt-1.5 text-xs" : "text-sm")}>{c.name}</span>
+                    <span className={cn("mt-1 flex items-center gap-1.5 text-xs text-ink-3", size <= 1 && "hidden")}>
                       <Ticker setCode={c.set.code} number={c.collectorNumber} />
                       <span className="truncate">{c.type}</span>
                       {c._count.variants > 1 && (
@@ -175,6 +198,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                 </li>
               ))}
             </ul>
+            </>
           )}
 
           {pages > 1 && (
@@ -194,6 +218,22 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
       )}
     </div>
   );
+}
+
+/** Each card's price, from the printing shown on its tile (normal finish, else foil), in the viewer's currency. */
+async function cardPrices(cards: { id: string; imageUrl: string | null }[], userId: string | null): Promise<Map<string, string>> {
+  const out = new Map<string, string>();
+  if (!cards.length) return out;
+  const variants = await db.cardVariant.findMany({ where: { cardId: { in: cards.map((c) => c.id) } }, select: { id: true, cardId: true, imageUrl: true, finish: true, art: true } });
+  const image = new Map(cards.map((c) => [c.id, c.imageUrl]));
+  const shown = variants.filter((v) => v.imageUrl === image.get(v.cardId) || (!image.get(v.cardId) && v.art === "STANDARD"));
+  const { currency, quotes } = await quoteVariants(db, userId, shown.map((v) => v.id));
+  const rank = (f: string) => (f === "NORMAL" ? 0 : 1);
+  for (const v of shown.sort((a, b) => rank(a.finish) - rank(b.finish))) {
+    const q = quotes[v.id];
+    if (q && !out.has(v.cardId)) out.set(v.cardId, formatMoney(q.unit, currency));
+  }
+  return out;
 }
 
 interface ActiveChip {

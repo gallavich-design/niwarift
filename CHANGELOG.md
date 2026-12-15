@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — Cards: size, prices, order
+
+- Card-size picker (5 steps, small to big) above the grid; the choice is remembered in a cookie and bigger sizes load sharper pictures.
+- Each card shows its price on the picture (the printing on the tile, normal finish else foil, in your currency and price source).
+- Default order is by set (oldest first) and collector number: OGN-001, OGN-002, … Searches still show best matches first.
+
 ## 2026-12-15 — New card filters
 
 - Cards page: a **Filters** button opens a panel (full-screen on phones) with Domain, Type, Set, Rarity, Keyword (searchable), Energy/Power/Might ranges and Legality. Several choices can be picked in each group; every choice shows how many cards it would give, and the button shows the live total ("Show 48 cards").

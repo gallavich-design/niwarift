@@ -40,3 +40,21 @@ describe("card filters", () => {
     expect(keywordsOf("<p>[Assault 2] [Deflect]</p>", "[ganking] [+1]")).toEqual(["Assault", "Deflect", "Ganking"]);
   });
 });
+
+describe("default card order", () => {
+  it("sorts by set release, then collector number, then suffix", async () => {
+    const { bySetAndNumber } = await import("./cardFilters");
+    const ogn = { code: "OGN", releaseDate: new Date("2025-10-31") };
+    const sfd = { code: "SFD", releaseDate: new Date("2026-02-13") };
+    const pr = { code: "PR", releaseDate: null };
+    const rows = [
+      { name: "Z", collectorNumber: 2, riftboundId: "sfd-002", set: sfd },
+      { name: "P", collectorNumber: 1, riftboundId: "pr-001", set: pr },
+      { name: "B", collectorNumber: 1, riftboundId: "ogn-001a", set: ogn },
+      { name: "C", collectorNumber: 10, riftboundId: "ogn-010", set: ogn },
+      { name: "A", collectorNumber: 1, riftboundId: "ogn-001", set: ogn },
+      { name: "D", collectorNumber: 2, riftboundId: "ogn-002", set: ogn },
+    ];
+    expect(rows.sort(bySetAndNumber).map((r) => r.name)).toEqual(["A", "B", "D", "C", "Z", "P"]);
+  });
+});

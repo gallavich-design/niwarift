@@ -67,3 +67,15 @@ test("filter panel: live count, apply, remove a chip", async ({ page }) => {
   await expect(page).not.toHaveURL(/type=Unit/);
   await expect(page.getByTestId("open-filters")).toContainText("1");
 });
+
+test("cards: set-and-number order, price tags, card size", async ({ page }) => {
+  await page.goto("/cards");
+  const tickers = await page.locator("#card-grid li").evaluateAll((l) => l.slice(0, 3).map((x) => x.querySelector("a span.mt-1 span")?.textContent ?? ""));
+  expect(tickers[0]).toMatch(/001$/);
+  await expect(page.getByTestId("card-price").first()).toBeVisible();
+  await page.getByRole("radio", { name: "Card size 5 of 5" }).click();
+  await expect(page.locator("#card-grid")).toHaveAttribute("data-size", "5");
+  await page.reload();
+  await expect(page.locator("#card-grid")).toHaveAttribute("data-size", "5");
+  await page.getByRole("radio", { name: "Card size 3 of 5" }).click();
+});
