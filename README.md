@@ -135,13 +135,16 @@ document them in `.env.example`.
   battlefields, each from its effective day), grouped by ban date. They make decks illegal on the
   Decks list, deck page, share page and deck image. Card names match loosely (case, apostrophes,
   "," vs "-"). When Riot announces a new ban wave, add it to that file.
-- **Errata** are found by the daily card sync (`src/lib/rulings/autoErrata.ts`): when a card's
-  rules text changes in the card database, it's saved as an erratum dated that day, with the old
-  and new text shown as a word-level before/after. Spacing-only changes are ignored, and a sync where
-  more than 40 cards change at once is treated as the database reformatting and recorded as none.
-  A wrong one can be deleted from its detail page.
-- Errata from before this feature (already in the card text when it was first synced) can't be
-  detected, so the list starts empty and fills in from now on.
+- **Errata** come from Riot's errata posts (`src/lib/rulings/riotErrata.ts`): after the daily card
+  sync (and Settings → Sync now), the app reads the playriftbound.com news index, opens every post
+  whose address mentions "errata", and saves each card's old and new text dated when Riot published
+  it, with a link to the post. Entries already saved are skipped, and an entry whose card wasn't in
+  the catalogue yet is linked once it arrives. If Riot's site can't be reached, the card sync still
+  succeeds.
+- As a backstop, the card sync also spots rules-text changes in the card database
+  (`src/lib/rulings/autoErrata.ts`) and records them as errata unless Riot's post already covers
+  that card. Spacing-only changes are ignored, and a sync where more than 40 cards change at once is
+  treated as a reformat.
 - Rotation dates come from `config/rotation.ts`. Rulings entered earlier (bans, unbans, rotations)
   are kept and still apply.
 
