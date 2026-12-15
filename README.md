@@ -179,6 +179,7 @@ serverless hosts have no persistent disk — they'd need the Postgres route belo
 | `APP_PASSWORD` | The password you'll sign in with. Without it a production server refuses to serve pages. |
 | `AUTH_SECRET` | Long random string that signs sessions (`openssl rand -base64 32`). |
 | `CRON_SECRET` | Long random string the daily sync must send as `Authorization: Bearer …`. |
+| `TOPDECK_API_KEY` | Optional. Free key from [topdeck.gg/developers](https://topdeck.gg/developers); turns on the Tournaments screen. |
 | `DATABASE_URL` | Set by the Docker image to `file:/data/rift-ledger.db` — keep `/data` on a volume. |
 
 **Fly.io** (Singapore region, closest to Bangkok — needs a Fly account with billing; check their pricing):
@@ -195,7 +196,7 @@ today's prices in the background (about a minute); sign in meanwhile.
 
 **Fly.io from GitHub (no command line)**: `.github/workflows/deploy-fly.yml` deploys on every push to
 `main`. In the repo's Settings → Secrets and variables → Actions add secrets `FLY_API_TOKEN` (from
-fly.io → Tokens), `APP_PASSWORD`, `AUTH_SECRET`, `CRON_SECRET`, and a variable `FLY_APP` (a unique
+fly.io → Tokens), `APP_PASSWORD`, `AUTH_SECRET`, `CRON_SECRET` (plus `TOPDECK_API_KEY` for tournaments), and a variable `FLY_APP` (a unique
 name). Then run the workflow (Actions → Deploy to Fly.io → Run workflow). The first run creates the
 app and volume; the summary shows the link. Until the token is added, the job is skipped.
 

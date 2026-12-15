@@ -1,5 +1,14 @@
 # Changelog
 
+## 2026-12-15 — Tournament decks from TopDeck.gg
+
+- New **Tournaments** screen (under More on phones): Riftbound Constructed events from the last 60 days, from TopDeck.gg's API. Filter by event name or place and by size; **Top decks** lists the top-cut finishes (top 8 when an event had no cut) and filters by Legend.
+- Each event shows its standings, with each player's Legend and record; **View deck** opens the list with card pictures, prices, deck value and whether it's legal today.
+- **Import to my decks** saves the list as a new deck (named after the Legend, player and event, with the event in the notes). Cards are matched by collector code, then by name; anything not in the catalogue is left for you to match on the deck page.
+- Needs a free TopDeck.gg API key in the `TOPDECK_API_KEY` secret (GitHub repository secret; the deploy passes it to Fly). Without it the screen explains how to add one. Results are kept in memory for 3 hours. "Data provided by TopDeck.gg" is shown on every page, as their terms require.
+
+No schema changes.
+
 ## 2026-12-15 — Official errata from Riot, deck page side panels stacked
 
 - **Errata & bans → Errata** now lists Riot's official errata: the daily card sync (and Settings → Sync now) reads every errata post on playriftbound.com (Origins, Spiritforged, Unleashed, Vendetta, Radiance — 67 cards today) and saves each card's before/after text, dated when Riot published it. Grouped by post, with a link to Riot's article. New posts are picked up automatically.

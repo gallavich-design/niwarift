@@ -12,6 +12,8 @@ import { resolveDecklist, sectionFor, type UnrecognizedLine } from "@/lib/decks/
 import { diffSnapshots, type SnapshotLine } from "@/lib/decks/diff";
 import { toSnapshot } from "@/lib/decks/data";
 import { SECTIONS, type DeckLine } from "@/lib/decks/types";
+import { getTournament, TopdeckError } from "@/lib/tournaments/topdeck";
+import { resolveTopdeckDeck } from "@/lib/tournaments/resolve";
 
 export type Result<T = undefined> = { ok: true; data: T; message?: string } | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
@@ -105,6 +107,28 @@ export async function importDeck(payload: { name: string; text: string }): Promi
   await writeDeckLines(deck.id, r.lines);
   refresh(deck.id);
   return { ok: true, data: { deckId: deck.id, matched: r.matched.length, unrecognized: r.unrecognized.length } };
+}
+
+/** Save a TopDeck.gg tournament decklist as a new deck. The list is fetched again here, never taken from the page. */
+export async function importTournamentDeck(payload: { tid: string; playerId: string }): Promise<Result<{ deckId: string; matched: number; unrecognized: number }>> {
+  try {
+    const t = await getTournament(String(payload.tid));
+    const s = t?.standings.find((x) => x.id === payload.playerId);
+    if (!t || !s?.deck) return { ok: false, message: "That decklist isn't available any more." };
+    const r = await resolveTopdeckDeck(db, s.deck);
+    if (!r.lines.length) return { ok: false, message: "None of the cards in that list matched the catalogue." };
+    const legendId = r.lines.find((l) => l.section === "LEGEND")?.cardId;
+    const legend = legendId ? (await db.card.findUnique({ where: { id: legendId }, select: { name: true } }))?.name : null;
+    const name = `${legend ?? s.legend ?? "Deck"} · ${s.name} (#${s.rank} ${t.name})`.slice(0, 80);
+    const notes = `Imported from TopDeck.gg: ${t.name}, ${new Date(t.startDate * 1000).toISOString().slice(0, 10)}. Finished #${s.rank} (${s.wins}-${s.losses}${s.draws ? `-${s.draws}` : ""}). https://topdeck.gg/event/${t.tid}`;
+    const userId = await getCurrentUserId();
+    const deck = await db.deck.create({ data: { userId, name, notes, pendingImportLines: JSON.stringify(r.unrecognized) } });
+    await writeDeckLines(deck.id, r.lines);
+    refresh(deck.id);
+    return { ok: true, data: { deckId: deck.id, matched: r.lines.length, unrecognized: r.unrecognized.length } };
+  } catch (e) {
+    return { ok: false, message: e instanceof TopdeckError ? e.message : "Couldn't import that deck. Try again." };
+  }
 }
 
 // ───────────────────────────── edit ─────────────────────────────

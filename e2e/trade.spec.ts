@@ -84,9 +84,9 @@ test.describe("PWA", () => {
     const cdp = await page.context().newCDPSession(page);
     const { installabilityErrors } = (await cdp.send("Page.getInstallabilityErrors")) as { installabilityErrors: { errorId: string }[] };
     expect(installabilityErrors.map((e) => e.errorId)).toEqual([]);
-    // Bottom nav: the four main screens; Errata & bans and Settings under "More".
+    // Bottom nav: the four main screens; Tournaments, Errata & bans and Settings under "More".
     for (const name of ["Market", "Cards", "Decks", "Trade"]) await expect(page.getByRole("navigation", { name: "Main" }).last().getByRole("link", { name, exact: true })).toBeVisible();
     await page.getByRole("button", { name: "More" }).click();
-    for (const name of ["Errata & bans", "Settings"]) await expect(page.locator("#more-menu").getByRole("link", { name })).toBeVisible();
+    for (const name of ["Tournaments", "Errata & bans", "Settings"]) await expect(page.locator("#more-menu").getByRole("link", { name })).toBeVisible();
   });
 });
