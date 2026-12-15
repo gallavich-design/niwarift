@@ -1,7 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { AppShell } from "@/components/shell/AppShell";
 import { ServiceWorker } from "@/components/shell/ServiceWorker";
-import { isDemoMode } from "@/lib/currentUser";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -21,7 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en">
       <body>
-        <AppShell demo={await isDemoMode()}>{children}</AppShell>
+        <AppShell>{children}</AppShell>
         <ServiceWorker />
       </body>
     </html>

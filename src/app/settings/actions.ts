@@ -3,8 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { db } from "@/lib/db";
-import { cookies } from "next/headers";
-import { DEMO_COOKIE, getCurrentUserId } from "@/lib/currentUser";
+import { getCurrentUserId } from "@/lib/currentUser";
 import { CONDITIONS, CURRENCIES } from "@/lib/domain/enums";
 import { runPriceJob } from "@/lib/prices/job";
 import { syncRiotErrata } from "@/lib/rulings/riotErrata";
@@ -35,7 +34,7 @@ export async function runCatalogSync(): Promise<ActionState> {
 
 const MoneyInput = z.object({
   displayCurrency: z.enum(CURRENCIES),
-  defaultValuationSource: z.enum(["TCGPLAYER", "LOCAL", "CARDMARKET", "DEMO"]),
+  defaultValuationSource: z.enum(["TCGPLAYER", "LOCAL", "CARDMARKET"]),
   fxTHB: z.string().trim(),
   fxEUR: z.string().trim(),
   multipliers: z.record(z.enum(CONDITIONS), z.number().int().min(0, "0–100").max(100, "0–100")),
@@ -85,12 +84,4 @@ export async function runPriceSync(): Promise<ActionState> {
   } catch (e) {
     return { ok: false, message: `Price update failed: ${(e as Error).message}` };
   }
-}
-
-// ───────────────────────────── Demo mode ─────────────────────────────
-// Demo data is no longer built; this only leaves demo mode if a browser still has the cookie.
-
-export async function exitDemo(): Promise<void> {
-  (await cookies()).delete(DEMO_COOKIE);
-  revalidatePath("/", "layout");
 }

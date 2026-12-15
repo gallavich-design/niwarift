@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-15 — Code clean-up
+
+- Removed demo mode, left over from the removed demo data: the cookie check on every page, the demo banner, the "Demo prices" source and the `demo` flag passed through prices and trade lists.
+- Removed the `/api/cards/[id]/text` route (it only filled the old manual errata form) and unused helpers: `createRuling`, `pct`, `isCurrency`, `isCurrencyCode`, `MINOR_UNITS`, `GRADING_COMPANIES`, `COST_COLOR`, `BAR_COLOR`.
+- Removed the unused `@ibm/plex-mono` package.
+- NEXT.md rewritten for the current site; README no longer describes the removed data export/import.
+
 ## 2026-12-15 — Faster Market page and wake-up
 
 - Market and its full list remember their numbers between visits; they recompute only after a price or card sync (or after 30 minutes). Repeat visits went from about 0.5 s to about 0.02 s on a test copy with the full catalogue and 120 days of prices.

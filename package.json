@@ -16,7 +16,6 @@
     "sync:prices": "tsx scripts/sync-prices.ts"
   },
   "dependencies": {
-    "@ibm/plex-mono": "^2.5.0",
     "@ibm/plex-sans": "^1.1.0",
     "@prisma/client": "^6.19.3",
     "@radix-ui/react-slot": "^1.5.0",

@@ -11,9 +11,9 @@ export const metadata = { title: "Haves & wants", robots: { index: false } };
 // Read-only haves/wants. Shows the lists and market prices only — never the owner, costs or holdings.
 export default async function SharedTradePage({ params }: { params: Promise<{ token: string }> }) {
   const { token } = await params;
-  const s = await db.settings.findUnique({ where: { tradeShareToken: token }, include: { user: { select: { isDemo: true } } } });
+  const s = await db.settings.findUnique({ where: { tradeShareToken: token } });
   if (!s) notFound();
-  const lists = await loadTradeLists(db, s.userId, s.user.isDemo);
+  const lists = await loadTradeLists(db, s.userId);
   return (
     <div className="mx-auto max-w-[960px] px-4 py-6 md:px-8 md:py-8">
       <p className="eyebrow">Shared trade list · read only</p>

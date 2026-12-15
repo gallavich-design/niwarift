@@ -7,7 +7,7 @@ import type { FxTable } from "@/lib/money/money";
 export interface PriceQuote {
   amount: number; // minor units, source currency
   currency: string;
-  source: string; // TCGPLAYER | LOCAL | CARDMARKET | MANUAL | DEMO
+  source: string; // TCGPLAYER | LOCAL | CARDMARKET | MANUAL
   asOf: Date; // when this price was captured / seen
   day: string;
   detail?: string; // e.g. "Facebook group" for local reports
@@ -182,8 +182,7 @@ export async function getPriceSeries(
   return series;
 }
 
-export async function availableSources(db: PrismaClient, userId: string, isDemo: boolean): Promise<string[]> {
-  if (isDemo) return ["DEMO", "LOCAL"];
+export async function availableSources(db: PrismaClient, userId: string): Promise<string[]> {
   const [cm, local] = await Promise.all([
     db.priceSnapshot.findFirst({ where: { source: "CARDMARKET" }, select: { id: true } }),
     db.localPriceReport.findFirst({ where: { userId }, select: { id: true } }),

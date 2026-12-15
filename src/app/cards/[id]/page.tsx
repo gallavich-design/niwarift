@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import { ArrowLeft, ExternalLink } from "lucide-react";
 import { db } from "@/lib/db";
 import { isBanned, loadBannedNames } from "@/lib/decks/data";
-import { getCurrentUserId, isDemoMode } from "@/lib/currentUser";
+import { getCurrentUserId } from "@/lib/currentUser";
 import { addDays, dayKey } from "@/config/app";
 import { CardArt, DomainChip, Ticker } from "@/components/cards/bits";
 import { DomainStripe } from "@/components/cards/DomainStripe";
@@ -42,7 +42,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   const card = await load(id);
   if (!card) notFound();
   const userId = await getCurrentUserId();
-  const demo = await isDemoMode();
   const settings = await getSettings(db, userId);
   const fx = await getFx(db, settings.fxOverrides);
   const today = dayKey();
@@ -98,7 +97,7 @@ export default async function CardPage({ params, searchParams }: { params: Promi
   // ── Chart: one line per source, in display currency ──
   const chartSeries = canConvert
     ? [
-        ...[demo ? "DEMO" : "TCGPLAYER", "CARDMARKET"].map((src) => ({
+        ...["TCGPLAYER", "CARDMARKET"].map((src) => ({
           id: src,
           name: SOURCE_LABEL[src],
           color: SOURCE_SERIES_COLOR[src],
@@ -279,12 +278,6 @@ export default async function CardPage({ params, searchParams }: { params: Promi
                 <SourceRow label="Cardmarket (EU)">
                   <PriceValue amount={latestBySource.get("CARDMARKET")!.market!} currency={latestBySource.get("CARDMARKET")!.currency} display={display} conv={conv} />
                   <SourceStamp source="CARDMARKET" asOf={latestBySource.get("CARDMARKET")!.capturedAt} />
-                </SourceRow>
-              )}
-              {latestBySource.get("DEMO") && (
-                <SourceRow label="Demo prices">
-                  <PriceValue amount={latestBySource.get("DEMO")!.market!} currency={latestBySource.get("DEMO")!.currency} display={display} conv={conv} />
-                  <SourceStamp source="DEMO" asOf={latestBySource.get("DEMO")!.capturedAt} />
                 </SourceRow>
               )}
               <SourceRow label="Local (Thailand)" testid="src-local">

@@ -6,8 +6,6 @@ export type VariantArt = (typeof VARIANT_ARTS)[number];
 export const FINISHES = ["NORMAL", "FOIL"] as const;
 export type Finish = (typeof FINISHES)[number];
 
-export const GRADING_COMPANIES = ["PSA", "BGS", "CGC", "OTHER"] as const;
-
 export const CONDITIONS = ["NM", "LP", "MP", "HP", "DMG"] as const;
 export type Condition = (typeof CONDITIONS)[number];
 
@@ -31,9 +29,4 @@ export const SOURCE_LABEL: Record<string, string> = {
   LOCAL: "Local (Thailand)",
   CARDMARKET: "Cardmarket trend",
   MANUAL: "Manual",
-  DEMO: "Demo prices",
 };
-
-export function isCurrencyCode(c: string): c is Currency {
-  return (CURRENCIES as readonly string[]).includes(c);
-}
