@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-12-15 — Tournament card pictures
+
+- Tournament deck pages, standings and Top decks showed "No image" for cards whose picture is stored on their printing rather than on the card. They now use the base printing's picture, the same way the deck editor does.
+
+No schema changes.
+
 ## 2026-12-15 — Tournaments now come from BoundRift
 
 - The **Tournaments** screen reads BoundRift's public API instead of TopDeck.gg. BoundRift gathers events from Riot's PlayRiftbound platform, UVS Games, TopDeck.gg and China's official events, so the list is current (TopDeck.gg only held the few events organisers ran there). No API key is needed; the `TOPDECK_API_KEY` secret is no longer used and can be deleted.
