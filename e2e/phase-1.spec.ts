@@ -47,3 +47,23 @@ test.describe("phone width", () => {
     expect(overflow).toBeLessThanOrEqual(0);
   });
 });
+
+test("filter panel: live count, apply, remove a chip", async ({ page }) => {
+  await page.goto("/cards");
+  await page.getByTestId("open-filters").click();
+  const panel = page.getByTestId("filter-panel");
+  const apply = page.getByTestId("apply-filters");
+  const before = await apply.textContent();
+  await panel.getByText("Unit", { exact: true }).click();
+  await panel.getByRole("button", { name: /^Fury/ }).click();
+  await expect(apply).not.toHaveText(before!);
+  await apply.click();
+  await expect(page).toHaveURL(/type=Unit/);
+  await expect(page).toHaveURL(/domain=Fury/);
+  const types = await page.locator("main ul li a span.text-xs span.truncate").allTextContents();
+  expect(types.length).toBeGreaterThan(0);
+  expect(new Set(types)).toEqual(new Set(["Unit"]));
+  await page.getByRole("link", { name: "Remove filter Unit" }).click();
+  await expect(page).not.toHaveURL(/type=Unit/);
+  await expect(page.getByTestId("open-filters")).toContainText("1");
+});
