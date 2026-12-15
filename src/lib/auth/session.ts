@@ -58,7 +58,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/icons/") ||
-    ["/manifest.webmanifest", "/icon.svg", "/sw.js", "/offline.html", "/favicon.ico", "/robots.txt"].includes(pathname)
+    ["/manifest.webmanifest", "/logo.png", "/sw.js", "/offline.html", "/favicon.ico", "/robots.txt"].includes(pathname)
   );
 }
 

@@ -36,7 +36,7 @@ overrides are entered by you.
 | `npm run e2e` | Playwright tests. Needs `npm run build`, synced cards and prices. Runs on a copy (`prisma/e2e.db`), never your data. |
 | `npm run typecheck` / `lint` | TypeScript / ESLint |
 | `npm run sync:cards && npm run sync:prices` | Fill a new database (the Docker image does this on first boot) |
-| `npx tsx scripts/make-icons.ts` | Re-render the PWA PNG icons from `public/icon.svg` |
+| `npx tsx scripts/make-icons.ts` | Re-render the logo, favicon and app icons from `assets/brand/niwarift-logo.webp` |
 
 ## Keeping card data fresh
 

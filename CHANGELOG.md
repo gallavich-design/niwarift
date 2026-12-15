@@ -5,6 +5,7 @@
 No schema changes.
 
 - The site is now called **Niwarift**: browser tab titles, sidebar and phone header, login page, installed-app name (home screen), offline page and the "Made with Niwarift" line on exported deck images.
+- New **logo** (gold winged emblem): in the sidebar and phone header, on the login and offline pages, as the browser-tab icon (`favicon.ico`), as the home-screen app icons, and next to "Made with Niwarift" on exported deck images. The original is `assets/brand/niwarift-logo.webp`; `npx tsx scripts/make-icons.ts` regenerates every size from it.
 - Technical names stay as they were so an existing install keeps working: the database file (`rift-ledger.db`), the `RIFT_LEDGER_OPEN` setting, the package name and the Fly.io app name.
 
 ## 2026-12-15 — Errata & bans updates itself
