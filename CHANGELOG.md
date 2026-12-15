@@ -1,5 +1,10 @@
 # Changelog
 
+## 2026-12-15 — Dark mode
+
+- Light / Dark / Match device switch at the bottom of the side menu (phones: More → Theme). Light stays the default; the choice is kept per device in the `nw_theme` cookie and applied before the page paints.
+- Charts, domain colours and badges follow the theme.
+
 ## 2026-12-15 — Domain and rarity icons
 
 - The Cards filters use the domain icons (Fury, Calm, Mind, Body, Chaos, Order; Colorless uses the Rune icon in grey) and rarity icons (Common, Uncommon, Rare, Epic, Showcase), stored as small WebP files in `public/icons`.

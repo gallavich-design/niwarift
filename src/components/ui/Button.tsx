@@ -11,7 +11,7 @@ const button = cva(
         primary: "bg-quill text-quill-ink hover:bg-quill/90",
         secondary: "border border-rule-strong bg-sheet text-ink hover:bg-hover",
         ghost: "text-ink-2 hover:bg-hover hover:text-ink",
-        danger: "bg-loss text-white hover:bg-loss/90",
+        danger: "bg-loss text-paper hover:bg-loss/90",
       },
       size: {
         sm: "h-8 px-2.5 text-[13px]",

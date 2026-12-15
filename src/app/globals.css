@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Niwarift tokens — light mode only. See .interface-design/system.md. */
+/* Niwarift tokens. Light is the default; dark is opt-in (html[data-theme]). See .interface-design/system.md. */
 :root {
   color-scheme: light;
 
@@ -28,6 +28,67 @@
   --loss-tint: #fbeae8;
   --caution: #8a5a00;
   --caution-tint: #fdf3dc;
+}
+
+/* Dark theme: chosen in the menu, or "Match device" on a device set to dark. Same token names, so
+   every component follows. */
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --paper: #111318;
+  --sheet: #181b21;
+  --inset: #20242b;
+  --hover: #232830;
+
+  --ink: #e8eaee;
+  --ink-2: #b9bec7;
+  --ink-3: #9aa0aa; /* ≥ 4.5:1 on --sheet and --paper */
+  --ink-4: #6b717b;
+
+  --rule: rgba(255, 255, 255, 0.09);
+  --rule-soft: rgba(255, 255, 255, 0.06);
+  --rule-strong: rgba(255, 255, 255, 0.17);
+
+  --quill: #7aa5f5;
+  --quill-ink: #0c1222;
+  --quill-tint: #1d2a44;
+
+  --gain: #4cc38a;
+  --gain-tint: #13291f;
+  --loss: #f27a6f;
+  --loss-tint: #3a1b19;
+  --caution: #e3b341;
+  --caution-tint: #33280f;
+}
+@media (prefers-color-scheme: dark) {
+  :root[data-theme="system"] {
+    color-scheme: dark;
+
+    --paper: #111318;
+    --sheet: #181b21;
+    --inset: #20242b;
+    --hover: #232830;
+
+    --ink: #e8eaee;
+    --ink-2: #b9bec7;
+    --ink-3: #9aa0aa; /* ≥ 4.5:1 on --sheet and --paper */
+    --ink-4: #6b717b;
+
+    --rule: rgba(255, 255, 255, 0.09);
+    --rule-soft: rgba(255, 255, 255, 0.06);
+    --rule-strong: rgba(255, 255, 255, 0.17);
+
+    --quill: #7aa5f5;
+    --quill-ink: #0c1222;
+    --quill-tint: #1d2a44;
+
+    --gain: #4cc38a;
+    --gain-tint: #13291f;
+    --loss: #f27a6f;
+    --loss-tint: #3a1b19;
+    --caution: #e3b341;
+    --caution-tint: #33280f;
+  }
 }
 
 @theme inline {
