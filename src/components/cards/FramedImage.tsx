@@ -2,6 +2,7 @@
 
 import { useCallback, useState } from "react";
 import { cn } from "@/lib/ui";
+import { cardImg } from "@/lib/images";
 
 // A card picture inside a frame shaped like the card (portrait, or landscape for battlefields).
 // Sources disagree on how they store sideways cards: Riftcodex gives battlefields as landscape
@@ -22,6 +23,7 @@ export function FramedImage({
   loading = "lazy",
   fallbackSrc,
   missingLabel = "No image",
+  width = 160,
 }: {
   src: string;
   alt: string;
@@ -34,10 +36,12 @@ export function FramedImage({
   fallbackSrc?: string | null;
   /** Text in the frame when there's no picture at all. */
   missingLabel?: string;
+  /** About how wide it is shown, in CSS pixels: the picture is fetched at twice that, through /img. */
+  width?: number;
 }) {
   const [turn, setTurn] = useState(false);
   const [failed, setFailed] = useState<string[]>([]);
-  const current = [src, fallbackSrc].find((u): u is string => !!u && !failed.includes(u)) ?? null;
+  const current = [cardImg(src, width), cardImg(fallbackSrc, width)].find((u): u is string => !!u && !failed.includes(u)) ?? null;
   const fail = useCallback((u: string) => setFailed((f) => (f.includes(u) ? f : [...f, u])), []);
   const check = useCallback(
     (img: HTMLImageElement | null) => {

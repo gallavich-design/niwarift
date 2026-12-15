@@ -146,7 +146,7 @@ export default async function CardsPage({ searchParams }: { searchParams: Promis
                 <li key={c.id} className="min-w-0">
                   <Link href={`/cards/${c.id}`} className="group block rounded-[var(--radius-art)]">
                     <span className="relative block">
-                      <CardArt src={c.imageUrl} alt={c.name} landscape={c.orientation === "landscape"} priority={i < 6} className="group-hover:ring-rule-strong" />
+                      <CardArt src={c.imageUrl} alt={c.name} landscape={c.orientation === "landscape"} priority={i < 6} width={200} className="group-hover:ring-rule-strong" />
                       <DomainStripe domains={c.domains} className="absolute inset-x-3 top-0 h-[3px] overflow-hidden rounded-b-[2px]" />
                     </span>
                     <span className="mt-2 block truncate text-sm font-medium group-hover:text-quill">{c.name}</span>

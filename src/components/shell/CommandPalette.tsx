@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, Library, Search } from "lucide-react";
 import { cn } from "@/lib/ui";
 import { DomainStripe } from "@/components/cards/DomainStripe";
+import { cardImg } from "@/lib/images";
 
 interface Results {
   cards: { id: string; name: string; type: string; setCode: string; imageUrl: string | null; domains: string }[];
@@ -164,7 +165,7 @@ export function CommandPalette({ open, onOpenChange }: { open: boolean; onOpenCh
                     <span className="relative h-10 w-[29px] shrink-0 overflow-hidden rounded-[3px] bg-inset">
                       {row.thumb.url && (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={row.thumb.url} alt="" className="h-full w-full object-cover" loading="lazy" />
+                        <img src={cardImg(row.thumb.url, 40)} alt="" className="h-full w-full object-cover" loading="lazy" />
                       )}
                       <DomainStripe domains={row.thumb.domains} className="absolute inset-x-0 top-0 h-[2px]" />
                     </span>

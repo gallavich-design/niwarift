@@ -58,6 +58,7 @@ export function isPublicPath(pathname: string): boolean {
     pathname.startsWith("/api/cron/") ||
     pathname.startsWith("/_next/") ||
     pathname.startsWith("/icons/") ||
+    pathname === "/img" || // card pictures (share links show them too)
     ["/manifest.webmanifest", "/logo.png", "/sw.js", "/offline.html", "/favicon.ico", "/robots.txt"].includes(pathname)
   );
 }

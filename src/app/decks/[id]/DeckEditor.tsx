@@ -18,6 +18,7 @@ import { cn } from "@/lib/ui";
 import { saveDeck } from "../actions";
 import { DeckStatsPanel } from "./DeckStats";
 import { chosenPrinting, DeckGallery } from "@/components/decks/DeckGallery";
+import { cardImg } from "@/lib/images";
 
 interface Props {
   deckId: string;
@@ -291,7 +292,7 @@ export function DeckEditor(p: Props) {
                           <div className="flex items-center gap-3 px-3 py-2">
                             <span className="relative h-10 w-[29px] shrink-0 overflow-hidden rounded-[3px] bg-inset">
                               {/* eslint-disable-next-line @next/next/no-img-element */}
-                              {(chosenPrinting(l, pricing)?.imageUrl ?? c.imageUrl) && <img src={chosenPrinting(l, pricing)?.imageUrl ?? c.imageUrl ?? ""} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                              {(chosenPrinting(l, pricing)?.imageUrl ?? c.imageUrl) && <img src={cardImg(chosenPrinting(l, pricing)?.imageUrl ?? c.imageUrl ?? "", 40)} alt="" className="h-full w-full object-cover" loading="lazy" />}
                               <DomainStripe domains={c.domains} className="absolute inset-x-0 top-0 h-[2px]" />
                             </span>
                             <span className="w-5 shrink-0 text-center">
@@ -580,7 +581,7 @@ function CardAdder({ onAdd }: { onAdd: (cardId: string) => void }) {
             >
               <span className="relative h-9 w-[26px] shrink-0 overflow-hidden rounded-[3px] bg-inset">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
-                {h.imageUrl && <img src={h.imageUrl} alt="" className="h-full w-full object-cover" loading="lazy" />}
+                {h.imageUrl && <img src={cardImg(h.imageUrl, 40)} alt="" className="h-full w-full object-cover" loading="lazy" />}
                 <DomainStripe domains={h.domains} className="absolute inset-x-0 top-0 h-[2px]" />
               </span>
               <span className="min-w-0 flex-1 truncate text-sm">{h.name}</span>
