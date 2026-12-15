@@ -12,8 +12,8 @@ import { resolveDecklist, sectionFor, type UnrecognizedLine } from "@/lib/decks/
 import { diffSnapshots, type SnapshotLine } from "@/lib/decks/diff";
 import { toSnapshot } from "@/lib/decks/data";
 import { SECTIONS, type DeckLine } from "@/lib/decks/types";
-import { getTournament, TopdeckError } from "@/lib/tournaments/topdeck";
-import { resolveTopdeckDeck } from "@/lib/tournaments/resolve";
+import { BoundriftError, getDeck, getEvent } from "@/lib/tournaments/boundrift";
+import { resolveTournamentDeck } from "@/lib/tournaments/resolve";
 
 export type Result<T = undefined> = { ok: true; data: T; message?: string } | { ok: false; message: string; fieldErrors?: Record<string, string> };
 
@@ -109,25 +109,37 @@ export async function importDeck(payload: { name: string; text: string }): Promi
   return { ok: true, data: { deckId: deck.id, matched: r.matched.length, unrecognized: r.unrecognized.length } };
 }
 
-/** Save a TopDeck.gg tournament decklist as a new deck. The list is fetched again here, never taken from the page. */
-export async function importTournamentDeck(payload: { tid: string; playerId: string }): Promise<Result<{ deckId: string; matched: number; unrecognized: number }>> {
+/** "Legend · Player (#1 Event)", shortening the event name (never cutting mid-way) to stay under 80 characters. */
+function tournamentDeckName(legend: string, s: { player: string; rank: number } | null, event: string): string {
+  const head = s ? `${legend} · ${s.player}` : legend;
+  const tail = (e: string) => (s ? ` (#${s.rank} ${e})` : ` (${e})`);
+  if ((head + tail(event)).length <= 80) return head + tail(event);
+  const room = 80 - (head + tail("")).length - 1;
+  return room >= 8 ? head + tail(`${event.slice(0, room).trimEnd()}…`) : head.slice(0, 80);
+}
+
+/** Save a tournament decklist (from BoundRift) as a new deck. The list is fetched again here, never taken from the page. */
+export async function importTournamentDeck(payload: { eventId: string; playerId: string }): Promise<Result<{ deckId: string; matched: number; unrecognized: number }>> {
   try {
-    const t = await getTournament(String(payload.tid));
-    const s = t?.standings.find((x) => x.id === payload.playerId);
-    if (!t || !s?.deck) return { ok: false, message: "That decklist isn't available any more." };
-    const r = await resolveTopdeckDeck(db, s.deck);
+    const eventId = String(payload.eventId);
+    const playerId = String(payload.playerId);
+    const [ev, deck] = await Promise.all([getEvent(eventId), getDeck(eventId, playerId)]);
+    if (!ev || !deck) return { ok: false, message: "That decklist isn't available any more." };
+    const s = ev.standings.find((x) => x.playerId === playerId);
+    const r = await resolveTournamentDeck(db, deck.zones);
     if (!r.lines.length) return { ok: false, message: "None of the cards in that list matched the catalogue." };
     const legendId = r.lines.find((l) => l.section === "LEGEND")?.cardId;
     const legend = legendId ? (await db.card.findUnique({ where: { id: legendId }, select: { name: true } }))?.name : null;
-    const name = `${legend ?? s.legend ?? "Deck"} · ${s.name} (#${s.rank} ${t.name})`.slice(0, 80);
-    const notes = `Imported from TopDeck.gg: ${t.name}, ${new Date(t.startDate * 1000).toISOString().slice(0, 10)}. Finished #${s.rank} (${s.wins}-${s.losses}${s.draws ? `-${s.draws}` : ""}). https://topdeck.gg/event/${t.tid}`;
+    const name = tournamentDeckName(legend ?? s?.legend ?? deck.legend ?? "Deck", s ? { player: s.name, rank: s.rank } : null, ev.name);
+    const record = s ? ` Finished #${s.rank} (${s.wins}-${s.losses}${s.draws ? `-${s.draws}` : ""}).` : "";
+    const notes = `Imported from ${ev.name}, ${ev.start.slice(0, 10)}.${record} https://boundrift.com/events/${ev.id}`;
     const userId = await getCurrentUserId();
-    const deck = await db.deck.create({ data: { userId, name, notes, pendingImportLines: JSON.stringify(r.unrecognized) } });
-    await writeDeckLines(deck.id, r.lines);
-    refresh(deck.id);
-    return { ok: true, data: { deckId: deck.id, matched: r.lines.length, unrecognized: r.unrecognized.length } };
+    const created = await db.deck.create({ data: { userId, name, notes, pendingImportLines: JSON.stringify(r.unrecognized) } });
+    await writeDeckLines(created.id, r.lines);
+    refresh(created.id);
+    return { ok: true, data: { deckId: created.id, matched: r.lines.length, unrecognized: r.unrecognized.length } };
   } catch (e) {
-    return { ok: false, message: e instanceof TopdeckError ? e.message : "Couldn't import that deck. Try again." };
+    return { ok: false, message: e instanceof BoundriftError ? e.message : "Couldn't import that deck. Try again." };
   }
 }
 
